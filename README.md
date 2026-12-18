@@ -77,29 +77,43 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
 
 ### 1. Get b4AI
 
-b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x64). Pick one way:
+b4AI runs on Windows (x64), macOS (Apple Silicon and Intel) and Linux (x64 and ARM). The easiest way on every system is
+[uv](https://docs.astral.sh/uv/), a small, free installer for Python tools. You don't need Python first.
 
-**Python** (3.9 or newer): installs the `b4ai` program and the Python SDK.
-
-```sh
-pip install b4ai
-```
-
-If pip refuses with `externally-managed-environment` (Fedora, Ubuntu 23.04+, Debian 12+ and some macOS Pythons), install it as a tool instead: `pipx install b4ai` or `uv tool install b4ai`.
-
-**No Python yet?** Windows doesn't come with it, so `pip` is "not recognized". The quickest way in is [uv](https://docs.astral.sh/uv/), a small Python tool installer. In Windows PowerShell:
+**Windows:** open PowerShell and install uv:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-On macOS or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a **new** terminal and run `uv tool install b4ai`. (If `b4ai` is then "not recognized", run `uv tool update-shell` and open a new terminal again.)
+**macOS and Linux:** open a terminal and install uv (or `brew install uv` on macOS):
 
-**Node.js:** the npm package is coming soon. Until then, use `pip install b4ai` or the download below.
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**Then, on every system,** open a **new** terminal window and install b4AI:
+
+```sh
+uv tool install b4ai
+b4ai --version
+```
+
+If `b4ai` is "not recognized" or "not found", run `uv tool update-shell` and open a new terminal. Update later with
+`uv tool upgrade b4ai`.
+
+Other ways: `pipx install b4ai`; `pip install b4ai` inside a virtual environment (or `py -m pip install b4ai` on
+Windows); in your own Python project, `uv add b4ai`. The [install guide](https://docs.b4ai.xyz/) has step-by-step
+instructions for each system.
+
+> **Windows Smart App Control:** an error with the code `0xc0e90002` means Smart App Control blocked a program because
+> it isn't signed yet. A signed Windows version is in the works.
+
+**Node.js:** the npm package is coming soon.
 
 **Download:** the [latest release](https://github.com/elwyndraker/b4ai/releases/latest) has the program for each
-system (`b4ai-<system>.gz`) and a `SHA256SUMS` file. Unpack it with `gunzip`, make it executable (`chmod +x`) and put
-it somewhere on your PATH.
+system (`b4ai-<system>.gz`) and a `SHA256SUMS` file. Unpack it (`gunzip`, or 7-Zip on Windows), make it executable
+(`chmod +x`) and put it somewhere on your PATH.
 
 <details>
 <summary><b>Build from source</b> (needs Rust)</summary>
@@ -131,8 +145,9 @@ b4ai setup
 `b4ai setup` is safe to run again. It:
 1. **Gets a browser:** uses a Chromium-family browser you already have, or downloads Google's headless Chrome
    (about 130 MB) into `~/.cache/b4ai/browsers`.
-2. **Sets up approvals:** a desktop pop-up (macOS dialog, or zenity/kdialog on Linux) that asks you before payments,
-   sending, deleting and logging in.
+2. **Sets up approvals:** you are asked before payments, sending, deleting and logging in, inside your AI app when it
+   can ask, otherwise in a desktop pop-up (macOS dialog, or zenity/kdialog on Linux). Windows has no pop-up yet, so
+   there these actions are refused in apps that cannot ask.
 3. **Connects your AI apps:** Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI and Codex. Existing
    settings are kept, with a `.bak` copy of each file it changes.
 
@@ -152,8 +167,8 @@ b4ai repl example.com                    # browse by hand; type `help`
 ### Update or remove
 
 ```sh
-pip install --upgrade b4ai      # update
-pip uninstall b4ai              # remove
+uv tool upgrade b4ai            # update (pipx upgrade b4ai, or pip install --upgrade b4ai)
+uv tool uninstall b4ai          # remove (pipx uninstall b4ai, or pip uninstall b4ai)
 ```
 
 ## Use it
