@@ -1,0 +1,7 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Card form</title></head>
+<body>
+  <label for="card">Card number</label> <input id="card" placeholder="1234 1234 1234 1234">
+  <button onclick="document.getElementById('out').textContent = 'Paid with card ending ' + document.getElementById('card').value.slice(-4)">Pay</button>
+  <p id="out"></p>
+</body></html>

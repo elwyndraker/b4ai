@@ -1,0 +1,9 @@
+// The main site (b4ai.xyz): static files only, served by Cloudflare. Deploy: npm run deploy:site
+{
+	"name": "b4ai",
+	"compatibility_date": "2026-12-16",
+	"assets": {
+		"directory": "./dist",
+		"not_found_handling": "404-page"
+	}
+}

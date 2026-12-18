@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { docs } from '../site';
+---
+<Base title="Not found">
+	<section class="wrap section">
+		<p class="label">404</p>
+		<h1>Page not found.</h1>
+		<p class="muted lede">Nothing lives at this address. Try the <a href="/">home page</a> or the <a href={docs()}>docs</a>.</p>
+	</section>
+</Base>

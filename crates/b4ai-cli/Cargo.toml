@@ -1,0 +1,28 @@
+[package]
+name = "b4ai-cli"
+description = "Command-line tool and MCP server for the agent browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "b4ai"
+path = "src/main.rs"
+
+[dependencies]
+b4ai-cdp.workspace = true
+b4ai-core.workspace = true
+b4ai-guard.workspace = true
+b4ai-wallet.workspace = true
+b4ai-chromium.workspace = true
+anyhow.workspace = true
+reqwest.workspace = true
+base64.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tiktoken-rs.workspace = true
+tokio.workspace = true
+zip.workspace = true

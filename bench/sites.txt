@@ -1,0 +1,11 @@
+# Real sites for the token benchmark. One URL per line.
+https://en.wikipedia.org/wiki/Rust_(programming_language)
+https://github.com/login
+https://github.com/rust-lang/rust
+https://www.bbc.com/news
+https://www.amazon.com/
+https://stackoverflow.com/questions
+https://www.reddit.com/r/rust/
+https://docs.python.org/3/tutorial/index.html
+https://www.booking.com/
+https://developer.mozilla.org/en-US/docs/Web/HTML

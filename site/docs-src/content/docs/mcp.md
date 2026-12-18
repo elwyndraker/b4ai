@@ -1,0 +1,52 @@
+---
+title: Connect an AI app (MCP)
+description: Add b4AI to Claude, Cursor, VS Code and other MCP clients by hand, and the tools it offers.
+---
+
+`b4ai setup` does this for you. To do it yourself, add an MCP server that runs the `b4ai` program with the argument `mcp`.
+
+## Claude Code
+
+```sh
+claude mcp add b4ai -- /path/to/b4ai mcp
+```
+
+## Other apps (JSON config)
+
+Most apps take an entry like this. Check your app's MCP settings for where the file lives.
+
+```json
+{
+  "mcpServers": {
+    "b4ai": { "command": "/path/to/b4ai", "args": ["mcp"] }
+  }
+}
+```
+
+Options go after `mcp`, for example `["mcp", "--allow-domain", "example.com"]`. All options are listed in the [command reference](/commands/).
+
+## Approvals in MCP
+
+If your app can ask you questions itself (MCP "elicitation"), the approval question appears there. Otherwise b4AI uses the command given with `--approve-cmd`, such as a desktop pop-up. If nobody can be asked, sensitive actions are refused.
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `browser_navigate` | Open a URL; returns the snapshot. `url` |
+| `browser_snapshot` | The whole current page again. `mode`: `full`, `act`, `read` or `extract` |
+| `browser_extract` | Tables, repeated items (products, search results) and schema.org data, as JSON |
+| `browser_click` | Click element `id`; returns what changed |
+| `browser_type` | Replace the text in field `id` with `text`; `submit: true` presses Enter afterwards |
+| `browser_select` | Choose option `value` (its visible text) in dropdown `id` |
+| `browser_upload` | Choose local files (`paths`) in upload field `id`, or the button beside a hidden one. Asks you first; key and password files are always refused |
+| `browser_press` | Press a `key`: Enter, Tab, Escape, ArrowDown, PageDown… |
+| `browser_scroll` | Scroll `direction`: `down`, `up`, `top` or `bottom` |
+| `browser_back` | Go back to the previous page |
+| `browser_tab` | `action`: `switch` or `close`, with the tab's `index` |
+| `browser_screenshot` | A picture of the viewport. Costs far more tokens than a snapshot |
+| `browser_console` | Console messages and errors on the current page (see [testing your web app](/dev-mode/)) |
+| `browser_requests` | Failed requests on the current page |
+| `wallet_info` | Wallet addresses, balances and spending limits |
+| `wallet_send` | Send coins or USDC; always asks you first. `network`, `to`, `amount`, `token` |
+| `wallet_fetch` | Fetch an API and pay with x402 within your limits. `url`, `method`, `body`, `max_usd` |

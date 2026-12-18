@@ -1,0 +1,31 @@
+---
+// Replaces Starlight's social icons with plain text links back to the main site (b4ai.xyz).
+import { site, main } from '../site';
+---
+<nav class="docs-nav" aria-label="Site">
+	<a href={main('/')}>home</a>
+	<a href={main('/pricing/')}>pricing</a>
+	<a href={main('/changelog/')}>changelog</a>
+	<a href={main('/security/')}>security</a>
+	{site.github && <a href={site.github}>github</a>}
+</nav>
+
+<style>
+	.docs-nav {
+		display: flex;
+		gap: 1rem;
+		font-size: 0.875rem;
+	}
+	.docs-nav a {
+		color: var(--muted);
+		text-decoration: none;
+	}
+	.docs-nav a:hover {
+		color: var(--accent);
+	}
+	@media (max-width: 72rem) {
+		.docs-nav {
+			display: none;
+		}
+	}
+</style>

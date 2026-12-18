@@ -1,0 +1,26 @@
+{
+  "name": "b4ai-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "dev:docs": "astro dev --config astro.docs.config.mjs",
+    "build": "npm run build:site && npm run build:docs",
+    "build:site": "astro build",
+    "build:docs": "astro build --config astro.docs.config.mjs",
+    "preview": "astro preview",
+    "preview:docs": "astro preview --config astro.docs.config.mjs",
+    "check": "astro check",
+    "deploy": "npm run build && npm run deploy:site && npm run deploy:docs",
+    "deploy:site": "wrangler deploy",
+    "deploy:docs": "wrangler deploy --config wrangler.docs.jsonc"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

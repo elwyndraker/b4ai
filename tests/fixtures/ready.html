@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Ready</title></head>
+<body>
+  <h1>Ready test</h1>
+  <p id="late">Waiting for data</p>
+  <!-- Never finish loading: none of these can change the page's text. -->
+  <img src="/hang/photo.png" alt="">
+  <link rel="prefetch" href="/hang/next-page">
+  <!-- A frame from another site ("localhost" while the page is on 127.0.0.1). -->
+  <iframe id="frame"></iframe>
+  <script>
+    document.getElementById('frame').src = 'http://localhost:' + location.port + '/inner.html';
+    navigator.sendBeacon('/hang/telemetry', 'x');
+    new Worker(URL.createObjectURL(new Blob(['postMessage(1)'], { type: 'text/javascript' })));
+    // Real content that arrives late: this one must be waited for.
+    fetch('/slow/data').then(r => r.text()).then(t => { document.getElementById('late').textContent = t; });
+  </script>
+</body></html>

@@ -1,0 +1,11 @@
+/target
+*.png
+*.jpg
+node_modules/
+sdk/typescript/dist/
+__pycache__/
+*.egg-info/
+site/dist/
+site/dist-docs/
+site/.wrangler/
+site/.astro/

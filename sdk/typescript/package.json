@@ -1,0 +1,40 @@
+{
+  "name": "b4ai",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for b4AI, the headless browser for AI agents",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.b4ai.xyz/typescript/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elwyndraker/b4ai.git",
+    "directory": "sdk/typescript"
+  },
+  "bugs": {
+    "url": "https://github.com/elwyndraker/b4ai/issues"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && tsc -p examples && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

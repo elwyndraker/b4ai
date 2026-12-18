@@ -1,0 +1,31 @@
+b4AI
+Copyright 2026 The b4AI Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material in this repository
+----------------------------------------
+
+Departure Mono font (site/public/fonts/)
+  Copyright 2022-2024 Helena Zhang (helenazhang.com).
+  Licensed under the SIL Open Font License, Version 1.1. The full licence is in
+  site/public/fonts/DepartureMono-LICENSE.txt.
+
+Land map used by the website's globe (site/src/scripts/land.ts)
+  Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.
+  Public domain.
+
+Rust and JavaScript dependencies are not included in this repository. They are
+fetched by Cargo and npm when you build, each under its own licence (see
+Cargo.lock and the package-lock.json files).
+
+Data downloaded while running
+-----------------------------
+
+b4AI downloads these public lists at runtime. They are not part of this
+repository or of the b4ai program, and each stays under its own licence:
+
+  EasyList, EasyPrivacy and Fanboy's Cookiemonster list (ad, tracker and
+  cookie-banner blocking), https://easylist.to
+  MetaMask eth-phishing-detect, ScamSniffer scam-database and Phantom
+  blocklist (wallet scam checks)

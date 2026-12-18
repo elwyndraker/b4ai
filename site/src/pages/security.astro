@@ -1,0 +1,92 @@
+---
+import Base from '../layouts/Base.astro';
+import Box from '../components/Box.astro';
+import { site, docs } from '../site';
+---
+<Base title="Security" description={`How ${site.name} keeps agents and their users safe, and how to report a problem.`}>
+	<article class="wrap section">
+		<p class="label">security</p>
+		<h1>Security</h1>
+		<p class="muted lede">
+			{site.name} lets AI agents browse and, if you choose, spend money. We design for two risks: a web page that tries
+			to steer your agent, and an agent that makes a costly mistake.
+		</p>
+
+		<div class="cols">
+			<Box title="how it's built">
+				<pre>{`- a person approves payments, messages,
+  deletions and logins
+- site rules, checked twice: before the
+  agent acts and inside the browser
+- personal data hidden before the AI sees it
+- invisible text removed; page text marked
+  untrusted
+- snapshot code isolated from the page
+- fresh browser profile on every run
+- wallet keys encrypted, never shown to
+  the AI; every transaction simulated
+- no telemetry`}</pre>
+				<p><a href={docs('/security-model/')}>Read the full security model →</a></p>
+			</Box>
+			<Box title="report a problem" accent>
+				<p>
+					If you find a security problem in {site.name}, please tell us privately first, so we can fix it before it is
+					public.
+				</p>
+				<p>
+					Email <span class="ink">{site.securityEmail}</span> with what you found, how to reproduce it, and what an
+					attacker could do with it.
+				</p>
+				<pre class="muted">{`we reply within      3 working days
+we aim to fix within 90 days
+we credit you        if you'd like`}</pre>
+				<p class="muted small">
+					Good-faith research on {site.name} itself is welcome, and we won't take legal action against it. Don't test
+					against other people's accounts, sites or funds.
+				</p>
+			</Box>
+		</div>
+
+		<div class="prose">
+			<h2>Audits</h2>
+			<p>
+				{site.name} has <strong>not yet had an outside security audit</strong>. One is planned before the wallet is
+				recommended for real money. Reports will be published here.
+			</p>
+
+			<h2>Known limits</h2>
+			<ul>
+				<li>Sensitive buttons are recognised by keywords, mostly in English. Others may be missed.</li>
+				<li>Prompt-injection warnings are a heuristic; no tool catches every attack.</li>
+				<li>The activity log key is a file readable only by you. It will move to the operating system's keychain.</li>
+			</ul>
+			<p>More detail is in the <a href={docs('/security-model/#known-limits')}>security model</a>.</p>
+		</div>
+	</article>
+</Base>
+
+<style>
+	.lede {
+		max-width: 46rem;
+		margin-bottom: 2.5rem;
+	}
+	.cols {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1.5rem;
+		margin-bottom: 1rem;
+	}
+	.cols pre {
+		font-size: 0.875rem;
+		color: var(--ink);
+		margin-bottom: 1rem;
+	}
+	.small {
+		font-size: 0.8125rem;
+	}
+	@media (max-width: 56rem) {
+		.cols {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

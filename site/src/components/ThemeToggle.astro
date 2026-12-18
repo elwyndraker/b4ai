@@ -1,0 +1,50 @@
+---
+// One button that switches between cream (light) and terminal (dark).
+// Used in the site header and, in place of Starlight's theme menu, in the docs.
+---
+<theme-toggle>
+	<button type="button" class="theme-toggle" aria-label="Switch between light and dark">
+		<span class="when-light" aria-hidden="true">[ dark ]</span>
+		<span class="when-dark" aria-hidden="true">[ light ]</span>
+	</button>
+</theme-toggle>
+
+<style>
+	.theme-toggle {
+		font: inherit;
+		font-size: 0.875rem;
+		color: var(--muted);
+		background: none;
+		border: 0;
+		padding: 0.25rem 0;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.theme-toggle:hover {
+		color: var(--accent);
+	}
+	.when-dark {
+		display: none;
+	}
+	:global([data-theme='dark']) .when-light {
+		display: none;
+	}
+	:global([data-theme='dark']) .when-dark {
+		display: inline;
+	}
+</style>
+
+<script>
+	class ThemeToggle extends HTMLElement {
+		connectedCallback() {
+			this.querySelector('button')?.addEventListener('click', () => {
+				const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+				document.documentElement.dataset.theme = next;
+				try {
+					localStorage.setItem('starlight-theme', next);
+				} catch {}
+			});
+		}
+	}
+	if (!customElements.get('theme-toggle')) customElements.define('theme-toggle', ThemeToggle);
+</script>

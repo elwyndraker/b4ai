@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><title>Upload</title>
+<style>.real { display: none } .pick { padding: 8px; border: 1px solid #888; cursor: pointer }</style>
+</head><body>
+<h1>Send us your files</h1>
+<form>
+  <label>CV <input type="file" id="cv"></label>
+  <p id="cv-out">no CV yet</p>
+  <button type="button" class="pick" id="photo-btn">Add photos</button>
+  <input type="file" class="real" id="photos" multiple>
+  <p id="photo-out">no photos yet</p>
+  <button type="button" id="plain">Just a button</button>
+</form>
+<script>
+  const show = (input, out) => input.addEventListener('change', () => {
+    document.getElementById(out).textContent = 'chosen: ' + Array.from(input.files).map((f) => f.name + ' (' + f.size + ' bytes)').join(', ');
+  });
+  show(document.getElementById('cv'), 'cv-out');
+  show(document.getElementById('photos'), 'photo-out');
+  document.getElementById('photo-btn').onclick = () => document.getElementById('photos').click();
+</script>
+</body></html>

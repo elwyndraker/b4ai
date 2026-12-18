@@ -1,0 +1,11 @@
+---
+// Replaces Starlight's ThemeProvider: the site defaults to the cream (light) theme,
+// not to the system setting. The choice is shared with every page through localStorage.
+---
+<script is:inline>
+	(() => {
+		let t = null;
+		try { t = localStorage.getItem('starlight-theme'); } catch {}
+		document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+	})();
+</script>

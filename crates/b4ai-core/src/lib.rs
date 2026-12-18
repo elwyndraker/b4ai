@@ -1,0 +1,258 @@
+//! The engine-independent agent layer.
+//!
+//! Everything an agent sees goes through here. Engines (Chromium today,
+//! lighter engines later) only implement [`Backend`].
+
+mod diff;
+mod session;
+mod wallet;
+
+pub use diff::diff_snapshots;
+pub use session::Session;
+pub use wallet::{BoxFuture, PaidHeader, PaymentRequired, WalletProvider};
+
+use anyhow::Result;
+use serde::Deserialize;
+
+/// What an action would touch, gathered before it runs so the safety layer
+/// can decide whether to allow it or ask a human first.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ActionFacts {
+    /// The page the action happens on.
+    pub page_url: String,
+    /// Where the action leads, when known (navigation target, link href,
+    /// form destination).
+    #[serde(default)]
+    pub destination: Option<String>,
+    /// The element acted on, if any.
+    #[serde(default)]
+    pub target: Option<TargetFacts>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct TargetFacts {
+    pub role: String,
+    pub name: String,
+    /// The action submits a form (submit button, or Enter in a form field).
+    #[serde(default)]
+    pub submits: bool,
+    /// The element itself is a password field.
+    #[serde(default)]
+    pub is_password: bool,
+    /// The form around the element has a password field / payment-card fields.
+    #[serde(default)]
+    pub form_has_password: bool,
+    #[serde(default)]
+    pub form_has_card: bool,
+}
+
+/// Turn what an agent typed ("example.com", "localhost:3000") into a full URL.
+pub fn normalize_url(url: &str) -> String {
+    let u = url.trim();
+    if u.contains("://") || u.starts_with("about:") || u.starts_with("data:") {
+        u.to_string()
+    } else if u.starts_with("localhost") || u.starts_with("127.0.0.1") {
+        format!("http://{u}")
+    } else {
+        format!("https://{u}")
+    }
+}
+
+/// What a snapshot should contain.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// Page text plus numbered interactive elements, in reading order.
+    #[default]
+    Full,
+    /// Only headings and interactive elements: the cheapest way to act.
+    Act,
+    /// Only the main content as plain text, no element numbers.
+    Read,
+    /// Structured data as JSON: tables, repeated items (products, search
+    /// results) and the page's schema.org metadata.
+    Extract,
+}
+
+impl Mode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Full => "full",
+            Mode::Act => "act",
+            Mode::Read => "read",
+            Mode::Extract => "extract",
+        }
+    }
+}
+
+impl std::str::FromStr for Mode {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "full" | "" => Ok(Mode::Full),
+            "act" => Ok(Mode::Act),
+            "read" => Ok(Mode::Read),
+            "extract" => Ok(Mode::Extract),
+            other => anyhow::bail!("unknown mode '{other}' (use full, act, read or extract)"),
+        }
+    }
+}
+
+/// A compact, text-only view of a page.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Snapshot {
+    pub url: String,
+    pub title: String,
+    /// One line per text block or interactive element.
+    pub body: String,
+    /// Number of interactive elements listed.
+    pub elements: usize,
+    /// Text blocks that were rendered but invisible to a human (possible
+    /// prompt injection), and were left out.
+    pub hidden_removed: usize,
+    /// The page was longer than the size limit and was cut.
+    pub truncated: bool,
+    /// Open tabs, one line each, when there is more than one.
+    #[serde(default)]
+    pub tabs: Vec<String>,
+    /// Things the browser did on its own (closed a cookie banner, switched
+    /// to a new tab...), shown with the result.
+    #[serde(default)]
+    pub notices: Vec<String>,
+    /// Ads, trackers and annoyances blocked or hidden on this page.
+    #[serde(default)]
+    pub blocked: usize,
+    /// Replaces the element count in the closing line (extract mode).
+    #[serde(default)]
+    pub summary: Option<String>,
+}
+
+impl Snapshot {
+    pub fn render(&self) -> String {
+        let mut out = String::new();
+        for n in &self.notices {
+            out.push_str(&format!("note: {n}\n"));
+        }
+        if self.tabs.len() > 1 {
+            out.push_str(&format!("tabs: {}\n", self.tabs.join(" · ")));
+        }
+        out.push_str(&format!("url: {}\ntitle: {}\n\n{}\n", self.url, self.title, self.body.trim_end()));
+        let mut notes = vec![self.summary.clone().unwrap_or_else(|| format!("{} elements", self.elements))];
+        if self.hidden_removed > 0 {
+            notes.push(format!("{} hidden text blocks removed", self.hidden_removed));
+        }
+        if self.blocked > 0 {
+            notes.push(format!("{} ads/trackers blocked", self.blocked));
+        }
+        if self.truncated {
+            notes.push("truncated: page is longer than the size limit".into());
+        }
+        out.push_str(&format!("\n({})\n", notes.join(" · ")));
+        out
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollDir {
+    Up,
+    Down,
+    Top,
+    Bottom,
+}
+
+impl std::str::FromStr for ScrollDir {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "up" => Ok(Self::Up),
+            "down" | "" => Ok(Self::Down),
+            "top" => Ok(Self::Top),
+            "bottom" => Ok(Self::Bottom),
+            other => anyhow::bail!("unknown scroll direction '{other}' (use up, down, top or bottom)"),
+        }
+    }
+}
+
+/// Something the agent asks the browser to do.
+#[derive(Clone, Debug)]
+pub enum Action {
+    Navigate {
+        url: String,
+    },
+    Click {
+        id: u32,
+    },
+    Type {
+        id: u32,
+        text: String,
+        submit: bool,
+    },
+    Select {
+        id: u32,
+        value: String,
+    },
+    /// Put local files in a file upload field. Paths are absolute.
+    Upload {
+        id: u32,
+        paths: Vec<String>,
+    },
+    Press {
+        key: String,
+    },
+    Scroll {
+        dir: ScrollDir,
+    },
+    Back,
+    Forward,
+    Reload,
+    /// Switch to tab number `index` (1-based, as listed in `tabs:`).
+    SwitchTab {
+        index: usize,
+    },
+    /// Close tab number `index`, or the current tab.
+    CloseTab {
+        index: Option<usize>,
+    },
+}
+
+impl Action {
+    /// Short past-tense description shown before the result.
+    pub fn describe(&self) -> String {
+        match self {
+            Action::Navigate { url } => format!("opened {url}"),
+            Action::Click { id } => format!("clicked [{id}]"),
+            Action::Type { id, submit, .. } => {
+                format!("typed into [{id}]{}", if *submit { " and pressed Enter" } else { "" })
+            }
+            Action::Select { id, value } => format!("selected \"{value}\" in [{id}]"),
+            Action::Upload { id, paths } => {
+                let names: Vec<_> = paths.iter().map(|p| file_name(p)).collect();
+                format!("chose {} for upload in [{id}]", names.join(", "))
+            }
+            Action::Press { key } => format!("pressed {key}"),
+            Action::Scroll { dir } => format!("scrolled {dir:?}").to_lowercase(),
+            Action::Back => "went back".into(),
+            Action::Forward => "went forward".into(),
+            Action::Reload => "reloaded".into(),
+            Action::SwitchTab { index } => format!("switched to tab {index}"),
+            Action::CloseTab { index: Some(i) } => format!("closed tab {i}"),
+            Action::CloseTab { index: None } => "closed the tab".into(),
+        }
+    }
+}
+
+/// The last part of a path, for messages: "report.pdf".
+pub fn file_name(path: &str) -> String {
+    std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string())
+}
+
+/// An engine that can load and drive pages. Implemented by `b4ai-chromium`
+/// today; lighter engines plug in here later.
+#[allow(async_fn_in_trait)]
+pub trait Backend {
+    async fn perform(&mut self, action: &Action) -> Result<()>;
+    /// Describe what `action` would touch, without doing it.
+    async fn inspect(&mut self, action: &Action) -> Result<ActionFacts>;
+    async fn snapshot(&mut self, mode: Mode, max_chars: usize) -> Result<Snapshot>;
+    /// JPEG screenshot of the viewport. A fallback for visual checks only.
+    async fn screenshot(&mut self) -> Result<Vec<u8>>;
+}

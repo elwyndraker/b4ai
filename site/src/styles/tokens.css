@@ -1,0 +1,37 @@
+/* Shared design tokens for the site and the docs. */
+@font-face {
+	font-family: 'Departure Mono';
+	src: url('/fonts/DepartureMono-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	--font: 'Departure Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--lh: 1.6;
+
+	/* Light (default): cream paper, ink text. */
+	--bg: #f3eee2;
+	--panel: #ebe5d7;
+	--line: #cfc8b8;
+	--faint: #9c968a;
+	--muted: #5f5a50;
+	--text: #2b2924;
+	--ink: #1b1a17;
+	--accent: #b4380b;
+	--accent-soft: #f0d5c3;
+}
+
+:root[data-theme='dark'] {
+	/* Terminal mode. */
+	--bg: #0e0e0c;
+	--panel: #171714;
+	--line: #34322d;
+	--faint: #5f5a50;
+	--muted: #9c968a;
+	--text: #ddd7c9;
+	--ink: #f3eee2;
+	--accent: #f07a3a;
+	--accent-soft: #3a1d0f;
+}

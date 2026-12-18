@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Test dApp</title></head>
+<body>
+  <h1>Test dApp</h1>
+  <button onclick="connect()">Connect wallet</button>
+  <button onclick="signIn(location.host)">Sign in</button>
+  <button onclick="signIn('app.uniswap.org')">Sign in elsewhere</button>
+  <button onclick="sendEth()">Send ETH</button>
+  <button onclick="approveAll()">Approve all USDC</button>
+  <button onclick="solConnect()">Connect Solana</button>
+  <button onclick="solSign()">Sign Solana message</button>
+  <p id="out">ready</p>
+  <p id="frames"></p>
+  <iframe id="ad" srcdoc="<p>ad</p>"></iframe>
+
+  <script>
+    const out = (t) => { document.getElementById('out').textContent = t; };
+    const fail = (e) => out('error ' + e.code + ': ' + e.message);
+
+    // EIP-6963 discovery.
+    const wallets = [];
+    window.addEventListener('eip6963:announceProvider', (e) => wallets.push(e.detail.info.name));
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+
+    // Wallet Standard discovery (the app announces itself; wallets register).
+    let sol = null;
+    window.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: { register: (w) => { sol = w; return () => {}; } } }));
+
+    // The bridge to the browser must not be visible to page scripts or frames.
+    window.addEventListener('load', () => {
+      const bridges = (w) => Object.getOwnPropertyNames(w).filter((k) => k.startsWith('__b4aiw_')).length;
+      const ad = document.getElementById('ad').contentWindow;
+      document.getElementById('frames').textContent =
+        'bridges: top ' + bridges(window) + ', frame ' + bridges(ad) + '; frame wallet: ' + (typeof ad.ethereum) +
+        '; wallets: ' + wallets.join(',') + '; solana: ' + (sol ? sol.name + ' ' + sol.chains.join(',') : 'none');
+    });
+
+    async function connect() {
+      try {
+        const accounts = await ethereum.request({ method: 'eth_requestAccounts' });
+        const chain = await ethereum.request({ method: 'eth_chainId' });
+        out('connected ' + accounts[0] + ' on ' + chain);
+      } catch (e) { fail(e); }
+    }
+    async function signIn(domain) {
+      try {
+        const [a] = await ethereum.request({ method: 'eth_accounts' });
+        const msg = domain + ' wants you to sign in with your Ethereum account:\n' + a +
+          '\n\nURI: ' + location.origin + '\nVersion: 1\nChain ID: 8453\nNonce: abc12345\nIssued At: 2026-11-30T00:00:00Z';
+        const sig = await ethereum.request({ method: 'personal_sign', params: [msg, a] });
+        out('signed in, signature length ' + sig.length);
+      } catch (e) { fail(e); }
+    }
+    async function sendEth() {
+      try {
+        const [a] = await ethereum.request({ method: 'eth_accounts' });
+        const hash = await ethereum.request({ method: 'eth_sendTransaction',
+          params: [{ from: a, to: '0x000000000000000000000000000000000000dEaD', value: '0x38d7ea4c68000' }] });
+        out('sent ' + hash);
+      } catch (e) { fail(e); }
+    }
+    async function approveAll() {
+      try {
+        const [a] = await ethereum.request({ method: 'eth_accounts' });
+        const spender = '1111111111111111111111111111111111111111';
+        const data = '0x095ea7b3' + '0'.repeat(24) + spender + 'f'.repeat(64);
+        await ethereum.request({ method: 'eth_sendTransaction',
+          params: [{ from: a, to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', data }] });
+        out('approved');
+      } catch (e) { fail(e); }
+    }
+    async function solConnect() {
+      try {
+        const r = await sol.features['standard:connect'].connect();
+        out('solana connected ' + r.accounts[0].address + ' key bytes ' + r.accounts[0].publicKey.length);
+      } catch (e) { fail(e); }
+    }
+    async function solSign() {
+      try {
+        const [r] = await sol.features['solana:signMessage'].signMessage({
+          account: sol.accounts[0], message: new TextEncoder().encode('hello from the test dapp') });
+        out('solana signed, signature bytes ' + r.signature.length);
+      } catch (e) { fail(e); }
+    }
+  </script>
+</body>
+</html>

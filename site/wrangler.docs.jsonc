@@ -1,0 +1,9 @@
+// The docs (docs.b4ai.xyz): static files only, served by Cloudflare. Deploy: npm run deploy:docs
+{
+	"name": "b4ai-docs",
+	"compatibility_date": "2026-12-16",
+	"assets": {
+		"directory": "./dist-docs",
+		"not_found_handling": "404-page"
+	}
+}

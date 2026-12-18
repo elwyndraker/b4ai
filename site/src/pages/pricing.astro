@@ -1,0 +1,75 @@
+---
+import Base from '../layouts/Base.astro';
+import Box from '../components/Box.astro';
+import { site, docs } from '../site';
+---
+<Base title="Pricing" description={`${site.name} is free and open source. A hosted cloud version comes later.`}>
+	<section class="wrap section">
+		<p class="label">pricing</p>
+		<h1>Free. Hosted later.</h1>
+		<p class="muted lede">
+			Everything {site.name} does today is free and open source, and runs on your own machine. A paid cloud for teams
+			that would rather not run browsers themselves comes later.
+		</p>
+
+		<div class="plans">
+			<Box title="open source" accent>
+				<p class="price"><span class="ink">$0</span> <span class="muted">forever</span></p>
+				<pre>{`[x] the browser, CLI and MCP server
+[x] Python and TypeScript SDKs
+[x] approvals and site rules
+[x] personal data hidden from the AI
+[x] prompt-injection defences
+[x] wallets and x402 payments
+[x] runs on your machine, no account
+[x] no telemetry`}</pre>
+				<a class="btn" href={docs('/')}>Get started</a>
+			</Box>
+			<Box title="cloud">
+				<p class="price"><span class="ink">later</span> <span class="muted">not available yet</span></p>
+				<pre class="muted">{`[ ] everything in open source
+[ ] hosted browsers, started per session
+[ ] shared, encrypted team vault
+[ ] dashboard: sessions, approvals,
+    spending, logs
+[ ] regions and a status page
+[ ] card or crypto billing`}</pre>
+				<p class="muted small">Pricing hasn't been decided. This page will say when the cloud opens.</p>
+			</Box>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.lede {
+		max-width: 46rem;
+		margin-bottom: 2.5rem;
+	}
+	.plans {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1.5rem;
+	}
+	.plans pre {
+		font-size: 0.875rem;
+		margin-bottom: 1.5rem;
+		color: var(--ink);
+	}
+	.plans pre.muted {
+		color: var(--muted);
+	}
+	.price {
+		font-size: 1.5rem;
+	}
+	.price .muted {
+		font-size: 0.875rem;
+	}
+	.small {
+		font-size: 0.8125rem;
+	}
+	@media (max-width: 56rem) {
+		.plans {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

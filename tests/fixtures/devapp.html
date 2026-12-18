@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Dev app</title></head>
+<body>
+  <h1>My app</h1>
+  <button onclick="console.error('save failed: 500 from /api/save'); fetch('/api/save', { method: 'POST' })">Save</button>
+  <script>
+    console.log('app started', 3);
+    console.warn('deprecated option used');
+    fetch('/api/user');               // 404: the file does not exist
+    setTimeout(() => { undefinedFunction(); }, 10);   // uncaught error
+  </script>
+</body></html>

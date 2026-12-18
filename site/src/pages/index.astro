@@ -1,0 +1,452 @@
+---
+import Base from '../layouts/Base.astro';
+import Box from '../components/Box.astro';
+import { site, docs } from '../site';
+
+// One label per globe piece, clockwise from the top. Only things that work today.
+const pieces = [
+	{ k: 'tokens', v: '14x fewer than Playwright MCP' },
+	{ k: 'diffs', v: 'only what changed comes back' },
+	{ k: 'approvals', v: 'asks you before paying or deleting' },
+	{ k: 'privacy', v: 'no telemetry, fresh profile each run' },
+	{ k: 'injection', v: 'flags text aimed at your AI' },
+	{ k: 'wallets', v: 'pays for APIs with x402, within limits' },
+	{ k: 'everywhere', v: 'MCP · CLI · Python · TypeScript' },
+];
+
+const bar = (n: number, max: number, width = 44) => '#'.repeat(Math.max(1, Math.round((n / max) * width)));
+
+const login = [
+	{ name: 'raw HTML', n: 19499 },
+	{ name: 'Playwright MCP', n: 630 },
+	{ name: site.name, n: 158 },
+];
+
+const bench = [
+	{ name: 'Playwright MCP', n: 213802, note: '1x' },
+	{ name: `${site.name} full`, n: 41076, note: '5.2x fewer' },
+	{ name: `${site.name} act`, n: 14848, note: '14.4x fewer' },
+];
+
+const features = [
+	{
+		t: 'Pages as short text',
+		d: 'Headings, text and every link, button and field, each with a number. Three modes: full, act (controls only) and read (main text).',
+	},
+	{
+		t: 'Numbers that stay put',
+		d: 'An element keeps its number while it is on the page, even when the site redraws it. After each action only the changes come back.',
+	},
+	{
+		t: 'Asks before it matters',
+		d: 'Paying, sending, deleting, logging in and typing a password wait for a person. If nobody can be asked, the answer is no.',
+	},
+	{
+		t: 'Site rules',
+		d: 'Allow or block sites. The rules are checked before the agent acts and again inside the browser, so redirects and scripts cannot slip past.',
+	},
+	{
+		t: 'Personal data hidden',
+		d: 'Card numbers, bank numbers, social security numbers and API keys are masked before the AI sees the page.',
+	},
+	{
+		t: 'Injection warnings',
+		d: 'Invisible text is removed. Visible text that looks like orders for an AI is marked, and all page text is labelled untrusted.',
+	},
+	{
+		t: 'Ads and banners gone',
+		d: 'Ads and trackers are blocked. Cookie banners are answered with reject, never accept.',
+	},
+	{
+		t: 'Wallets and x402',
+		d: 'EVM and Solana wallets with hard spending limits. Every transaction is explained in plain English and simulated before signing.',
+	},
+	{
+		t: 'Nothing leaves your machine',
+		d: 'No telemetry. The activity log is encrypted and stays on your computer. Every run starts with a fresh browser profile.',
+	},
+];
+---
+<Base>
+	<section class="hero" data-globe>
+		<div class="hero-sticky">
+			<canvas aria-hidden="true"></canvas>
+
+			<div class="hero-copy wrap">
+				<p class="label">open source · runs on your machine · no telemetry</p>
+				<h1>A browser for AI agents.</h1>
+				<p class="lede">
+					Pages arrive as short text with numbered elements, not raw HTML or screenshots. Your agent spends far fewer
+					tokens, and a person approves anything that matters.
+				</p>
+				<div class="cta">
+					<a class="btn" href={docs('/')}>Quickstart</a>
+					<a class="btn btn-line" href="#how">How it works</a>
+				</div>
+			</div>
+
+			<div class="hub" aria-hidden="true">
+				<span>+------+</span>
+				<span>|<b>{site.name.padStart(Math.ceil((6 + site.name.length) / 2), ' ').padEnd(6, ' ')}</b>|</span>
+				<span>+------+</span>
+			</div>
+
+			<ul class="piece-labels" aria-hidden="true">
+				{pieces.map((p, i) => (
+					<li data-piece-label={i}>
+						<span class="k">{p.k}</span>
+						<span class="v">{p.v}</span>
+					</li>
+				))}
+			</ul>
+
+			<p class="scroll-hint muted" aria-hidden="true">scroll ↓</p>
+		</div>
+	</section>
+
+	<section class="section" id="problem">
+		<div class="wrap two">
+			<div>
+				<p class="label">the problem</p>
+				<h2>Web pages are built for eyes. Agents pay for every character.</h2>
+				<p>
+					A model reading raw HTML wades through scripts, styles and markup to find the one button it needs.
+					Screenshots are worse: slow, costly and easy to misread.
+				</p>
+				<p>
+					{site.name} reads the page the way a person scans it, and hands the agent only what it can use: the text,
+					and the things it can click or type into.
+				</p>
+			</div>
+			<Box title="tokens for one sign-in page">
+				<pre class="bars">{login.map((r) => `${r.name.padEnd(15)} ${bar(r.n, 19499, 30)} ${r.n.toLocaleString('en-US')}\n`).join('')}</pre>
+				<p class="muted small">github.com/login, measured 2026-11-30.</p>
+			</Box>
+		</div>
+	</section>
+
+	<section class="section" id="how">
+		<div class="wrap">
+			<p class="label">how it works</p>
+			<h2>Open a page. Act on a number. Get back only what changed.</h2>
+			<div class="how">
+				<Box title="1. the agent opens a page">
+					<pre>{`url: https://github.com/login
+title: Sign in to GitHub · GitHub
+
+# Sign in to GitHub
+[2] input:text Username or email address
+[3] input:password Password
+[4] Forgot password?
+[5] button Sign in`}</pre>
+				</Box>
+				<Box title="2. it acts by number">
+					<pre>{`> type [2] "octocat"
+> type [3] ••••••••
+
+  a person is asked first:
+  The AI agent wants to type a
+  password into "Password" on
+  github.com (typing a password).
+  Allow it?  [yes] [no]`}</pre>
+				</Box>
+				<Box title="3. only changes come back">
+					<pre>{`(on a shop page)
+clicked [1]
+changes on this page:
+- [1] button Add to cart
++ [1] button Added ✓
+- Cart: 0 items
++ Cart: 1 items`}</pre>
+				</Box>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" id="features">
+		<div class="wrap">
+			<p class="label">what it does</p>
+			<h2>Built for agents, with a person in charge.</h2>
+			<div class="grid">
+				{features.map((f) => (
+					<div class="feature">
+						<h3><span class="accent">&gt;</span> {f.t}</h3>
+						<p class="muted">{f.d}</p>
+					</div>
+				))}
+			</div>
+		</div>
+	</section>
+
+	<section class="section" id="benchmarks">
+		<div class="wrap two">
+			<div>
+				<p class="label">benchmarks</p>
+				<h2>14.4x fewer tokens than Playwright MCP.</h2>
+				<p>
+					Ten real sites, each loaded with the real Playwright MCP server and with {site.name}. In act mode the agent
+					sees headings and controls only; in full mode it also gets the text.
+				</p>
+				<p class="muted small">
+					Raw HTML for the same ten pages: 2,126,005 tokens. Measured 2026-11-30. On a typical single page the saving is
+					about 7x.
+				</p>
+			</div>
+			<Box title="total tokens, 10 sites">
+				<pre class="bars">{bench.map((r) => `${r.name.padEnd(15)} ${bar(r.n, 213802, 26).padEnd(27)}${r.note}\n`).join('')}</pre>
+			</Box>
+		</div>
+	</section>
+
+	<section class="section" id="open">
+		<div class="wrap">
+			<p class="label">open source and cloud</p>
+			<h2>Free on your machine. Hosted later.</h2>
+			<div class="split">
+				<Box title="open source · free" accent>
+					<p>Everything on this page, today. Runs on your computer, with your browser, under your rules.</p>
+					<pre class="muted">{`- the browser, CLI and MCP server
+- Python and TypeScript SDKs
+- approvals, site rules, privacy
+- wallets and x402 payments`}</pre>
+				</Box>
+				<Box title="cloud · coming later">
+					<p>For teams that would rather not run browsers themselves. Not available yet.</p>
+					<pre class="muted">{`- hosted browsers per agent session
+- shared, encrypted team vault
+- dashboard: approvals, spending, logs
+- regions and a status page`}</pre>
+				</Box>
+			</div>
+		</div>
+	</section>
+
+	<section class="section" id="start">
+		<div class="wrap">
+			<Box title="get started">
+				<div class="start">
+					<div>
+						<h2>Two commands.</h2>
+						<p class="muted">
+							<code>b4ai setup</code> finds or downloads a browser, sets up approval pop-ups and connects {site.name} to
+							Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI and Codex.
+						</p>
+						<a class="btn" href={docs('/')}>Read the quickstart</a>
+					</div>
+					<pre>{`$ cargo install --path crates/b4ai-cli
+$ b4ai setup
+
+1. Browser
+   found chrome-headless-shell
+2. Approvals
+   shown to you first: in the app
+   if it can ask, or a desktop pop-up
+3. AI apps
+   ✓ Claude Code: added
+   ✓ Cursor: added`}</pre>
+				</div>
+			</Box>
+		</div>
+	</section>
+</Base>
+
+<style>
+	/* Hero: a tall section; the globe stays pinned while the page scrolls through it. */
+	.hero {
+		height: 320vh;
+		position: relative;
+	}
+	.hero-sticky {
+		position: sticky;
+		top: 3.5rem;
+		height: calc(100vh - 3.5rem);
+		overflow: hidden;
+	}
+	.hero canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+	}
+	.hero-copy {
+		position: relative;
+		padding-top: clamp(1.5rem, 6vh, 4rem);
+		text-align: center;
+		opacity: var(--copy, 1);
+		transform: translateY(calc((1 - var(--copy, 1)) * -2rem));
+		pointer-events: auto;
+	}
+	.hero-copy h1 {
+		margin-bottom: 0.75rem;
+	}
+	.lede {
+		max-width: 38rem;
+		margin-inline: auto;
+		color: var(--muted);
+	}
+	.cta {
+		display: flex;
+		gap: 1rem;
+		justify-content: center;
+		flex-wrap: wrap;
+		margin-top: 1.25rem;
+	}
+	.hub {
+		position: absolute;
+		left: 50%;
+		top: 52%;
+		transform: translate(-50%, -50%);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		line-height: 1.1;
+		background: var(--bg);
+		color: var(--accent);
+		opacity: var(--hub, 0);
+		white-space: pre;
+		font-size: 1.125rem;
+	}
+	.hub b {
+		font-weight: 400;
+		color: var(--ink);
+	}
+	.piece-labels {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		opacity: var(--labels, 0);
+	}
+	.piece-labels li {
+		position: absolute;
+		left: 0;
+		top: 0;
+		max-width: 14rem;
+		font-size: 0.8125rem;
+		line-height: 1.55;
+	}
+	/* Highlighter look: the key is a solid tag, every line of the text sits on a tinted band. */
+	.piece-labels .k {
+		display: table; /* own line, only as wide as the word */
+		margin-bottom: 0.2rem;
+		padding: 0 0.35rem;
+		background: var(--accent);
+		color: var(--bg);
+	}
+	.piece-labels .v {
+		color: var(--ink);
+		padding: 0.05rem 0.35rem;
+		background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
+	}
+	.scroll-hint {
+		position: absolute;
+		bottom: 1rem;
+		left: 0;
+		right: 0;
+		text-align: center;
+		font-size: 0.8125rem;
+		margin: 0;
+		opacity: var(--copy, 1);
+	}
+	@media (max-width: 56rem) {
+		.piece-labels {
+			display: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.hero {
+			height: auto;
+		}
+		.hero-sticky {
+			position: relative;
+			top: 0;
+			height: 90vh;
+		}
+		.scroll-hint,
+		.hub,
+		.piece-labels {
+			display: none;
+		}
+	}
+
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 3rem;
+		align-items: center;
+	}
+	.bars {
+		color: var(--ink);
+		font-size: 0.875rem;
+	}
+	.small {
+		font-size: 0.8125rem;
+		margin-top: 0.75rem;
+	}
+	.how {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 1.5rem;
+		margin-top: 2rem;
+	}
+	.how pre {
+		font-size: 0.8125rem;
+		color: var(--ink);
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 2.5rem 2rem;
+		margin-top: 2.5rem;
+	}
+	.feature h3 {
+		margin-bottom: 0.5rem;
+	}
+	.feature p {
+		font-size: 0.9375rem;
+	}
+	.split {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1.5rem;
+		margin-top: 2rem;
+	}
+	.split pre {
+		font-size: 0.875rem;
+	}
+	.start {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 2rem;
+		align-items: center;
+		padding: 1rem 0;
+	}
+	.start pre {
+		background: var(--panel);
+		padding: 1rem;
+		color: var(--ink);
+		font-size: 0.875rem;
+	}
+	.start code {
+		color: var(--ink);
+	}
+	@media (max-width: 56rem) {
+		.two,
+		.split,
+		.start {
+			grid-template-columns: 1fr;
+		}
+		.how,
+		.grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>
+
+<script>
+	import { startGlobe } from '../scripts/globe';
+	const el = document.querySelector<HTMLElement>('[data-globe]');
+	if (el) startGlobe(el);
+</script>

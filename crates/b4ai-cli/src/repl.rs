@@ -1,0 +1,159 @@
+//! Interactive terminal browsing, mostly for developing and debugging.
+
+use std::sync::Arc;
+
+use anyhow::{Context, Result, bail};
+use b4ai_core::{Action, Backend, Mode};
+use b4ai_guard::TerminalApprover;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+use crate::BrowserArgs;
+
+const HELP: &str = "\
+commands:
+  go <url>              open a page
+  click <n>             click element [n]
+  type <n> <text>       type into element [n]
+  submit <n> <text>     type, then press Enter
+  select <n> <option>   choose a dropdown option
+  upload <n> <file>...  choose files in an upload field (asks first);
+                        quote paths with spaces: \"my file.pdf\"
+  press <key>           Enter, Tab, Escape, ArrowDown...
+  scroll [up|down|top|bottom]
+  back | forward | reload
+  tab <n>               switch to tab n
+  closetab [n]          close tab n (default: this one)
+  snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
+  shot [file.jpg]       save a screenshot
+  quit";
+
+pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
+    let mut s = args.start(Arc::new(TerminalApprover)).await?;
+    eprintln!("{HELP}\n");
+    if let Some(url) = url {
+        match s.act(Action::Navigate { url }).await {
+            Ok(out) => println!("{out}"),
+            Err(e) => eprintln!("error: {e:#}"),
+        }
+    }
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    loop {
+        eprint!("b4ai> ");
+        tokio::io::stderr().flush().await.ok();
+        let Some(line) = lines.next_line().await? else { break };
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if matches!(line, "quit" | "exit" | "q") {
+            break;
+        }
+        let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let rest = rest.trim();
+        let result = match cmd {
+            "help" | "?" => Ok(HELP.to_string()),
+            "snap" => match rest.parse::<Mode>() {
+                Ok(m) => s.observe(m).await,
+                Err(e) => Err(e),
+            },
+            "shot" => {
+                let file = if rest.is_empty() { "screenshot.jpg" } else { rest };
+                match s.session.backend.screenshot().await {
+                    Ok(bytes) => std::fs::write(file, bytes).map(|_| format!("saved {file}")).map_err(Into::into),
+                    Err(e) => Err(e),
+                }
+            }
+            _ => match parse_action(cmd, rest) {
+                Ok(a) => s.act(a).await,
+                Err(e) => Err(e),
+            },
+        };
+        match result {
+            Ok(out) => println!("{out}"),
+            Err(e) => eprintln!("error: {e:#}"),
+        }
+    }
+    s.session.backend.close().await;
+    Ok(())
+}
+
+fn parse_action(cmd: &str, rest: &str) -> Result<Action> {
+    let id_and_text = || -> Result<(u32, String)> {
+        let (id, text) = rest.split_once(' ').unwrap_or((rest, ""));
+        Ok((id.trim_matches(|c| c == '[' || c == ']').parse().context("expected an element number")?, text.to_string()))
+    };
+    Ok(match cmd {
+        "go" | "open" | "goto" => Action::Navigate { url: rest.to_string() },
+        "click" => Action::Click { id: id_and_text()?.0 },
+        "type" => {
+            let (id, text) = id_and_text()?;
+            Action::Type { id, text, submit: false }
+        }
+        "submit" => {
+            let (id, text) = id_and_text()?;
+            Action::Type { id, text, submit: true }
+        }
+        "select" => {
+            let (id, value) = id_and_text()?;
+            Action::Select { id, value }
+        }
+        "upload" => {
+            let (id, files) = id_and_text()?;
+            let paths = split_paths(&files);
+            let full = b4ai_guard::files::check_upload(&paths)?;
+            Action::Upload { id, paths: full.iter().map(|p| p.to_string_lossy().into_owned()).collect() }
+        }
+        "press" => Action::Press { key: rest.to_string() },
+        "scroll" => Action::Scroll { dir: rest.parse()? },
+        "back" => Action::Back,
+        "forward" => Action::Forward,
+        "reload" => Action::Reload,
+        "tab" => Action::SwitchTab { index: rest.parse().context("expected a tab number")? },
+        "closetab" => Action::CloseTab {
+            index: if rest.is_empty() { None } else { Some(rest.parse().context("expected a tab number")?) },
+        },
+        other => bail!("unknown command '{other}' (type help)"),
+    })
+}
+
+/// File paths separated by spaces; a path with spaces goes in quotes.
+fn split_paths(text: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quote = None;
+    let mut started = false;
+    for c in text.chars() {
+        match (quote, c) {
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                started = true;
+            }
+            (Some(q), _) if c == q => quote = None,
+            (None, c) if c.is_whitespace() => {
+                if started {
+                    out.push(std::mem::take(&mut cur));
+                    started = false;
+                }
+            }
+            _ => {
+                cur.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        out.push(cur);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn paths_with_spaces_in_quotes() {
+        assert_eq!(
+            super::split_paths(r#"a.pdf  "/tmp/my file.pdf" '~/b c.png'"#),
+            ["a.pdf", "/tmp/my file.pdf", "~/b c.png"]
+        );
+    }
+}

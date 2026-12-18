@@ -1,0 +1,121 @@
+/* Map the site's tokens onto Starlight's variables. */
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+	--sl-font: var(--font);
+	--sl-font-mono: var(--font);
+	--sl-color-white: var(--ink);
+	--sl-color-gray-1: var(--ink);
+	--sl-color-gray-2: var(--text);
+	--sl-color-gray-3: var(--muted);
+	--sl-color-gray-4: var(--faint);
+	--sl-color-gray-5: var(--line);
+	--sl-color-gray-6: var(--panel);
+	--sl-color-gray-7: var(--panel);
+	--sl-color-black: var(--bg);
+	--sl-color-accent-low: var(--accent-soft);
+	--sl-color-accent: var(--accent);
+	--sl-color-accent-high: var(--accent);
+	--sl-color-text-accent: var(--accent);
+	--sl-color-bg-nav: var(--bg);
+	--sl-color-bg-sidebar: var(--bg);
+	--sl-color-bg-inline-code: var(--panel);
+	--sl-color-hairline: var(--line);
+	--sl-color-hairline-light: var(--line);
+	--sl-color-hairline-shade: var(--line);
+	--sl-line-height: var(--lh);
+	--sl-text-h1: 2rem;
+	--sl-text-h2: 1.5rem;
+	--sl-text-h3: 1.25rem;
+	--sl-text-h4: 1.125rem;
+}
+
+/* Pixel font: no fake bold, no rounded corners, no shadows. */
+body {
+	font-synthesis: none;
+}
+.sl-markdown-content :is(h1, h2, h3, h4, h5, strong, b),
+h1 {
+	font-weight: 400;
+}
+.sl-markdown-content h2::before {
+	content: '## ';
+	color: var(--accent);
+}
+.sl-markdown-content h3::before {
+	content: '### ';
+	color: var(--faint);
+}
+.sl-markdown-content strong {
+	color: var(--ink);
+}
+.sl-markdown-content table {
+	border-collapse: collapse;
+}
+.sl-markdown-content :is(th, td) {
+	border: 1px dashed var(--line);
+}
+.sl-markdown-content hr {
+	border: 0;
+	height: 1lh;
+	background: none;
+	overflow: hidden;
+}
+.sl-markdown-content hr::before {
+	content: '- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -';
+	color: var(--faint);
+	white-space: nowrap;
+}
+/* Asides in the site palette instead of Starlight's blue and orange. */
+.starlight-aside {
+	background: var(--panel);
+	border-inline-start-color: var(--faint);
+}
+.starlight-aside .starlight-aside__title {
+	color: var(--ink);
+}
+.starlight-aside--caution,
+.starlight-aside--danger {
+	background: var(--accent-soft);
+	border-inline-start-color: var(--accent);
+}
+.starlight-aside--caution .starlight-aside__title,
+.starlight-aside--danger .starlight-aside__title,
+.starlight-aside--tip .starlight-aside__title {
+	color: var(--accent);
+}
+/* Pixel style: square corners everywhere in the docs. */
+:root * {
+	border-radius: 0 !important;
+}
+* {
+	--sl-shadow-sm: none;
+	--sl-shadow-md: none;
+	--sl-shadow-lg: none;
+}
+
+/* Let the living background show through: the page itself is see-through, the header is
+   nearly opaque (no blur: blurring over animation is slow), and reading surfaces stay calm. */
+html {
+	background: var(--bg);
+}
+body {
+	background: transparent !important;
+}
+:root {
+	--sl-color-bg: transparent;
+	--sl-color-bg-nav: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+@media (min-width: 50rem) {
+	:root {
+		--sl-color-bg-sidebar: transparent;
+	}
+}
+@media (max-width: 49.99rem) {
+	:root {
+		--sl-color-bg-sidebar: var(--bg);
+	}
+}
+.sl-markdown-content :is(pre, table, .expressive-code) {
+	background-color: color-mix(in srgb, var(--bg) 85%, transparent);
+}

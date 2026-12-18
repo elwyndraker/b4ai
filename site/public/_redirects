@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects. The docs moved from b4ai.xyz/docs/ to docs.b4ai.xyz.
+/docs https://docs.b4ai.xyz/ 301
+/docs/* https://docs.b4ai.xyz/:splat 301

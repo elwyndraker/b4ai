@@ -1,0 +1,77 @@
+---
+title: Commands
+description: Every b4AI command and option.
+---
+
+```
+b4ai [OPTIONS] <COMMAND>
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `b4ai setup [APPS]...` | Get a browser and connect b4AI to your AI apps. Apps: `claude-code`, `claude-desktop`, `cursor`, `vscode`, `windsurf`, `gemini`, `codex`. Also `--dry-run`, `--no-popup`, `--skip-browser` |
+| `b4ai open <URL>` | Open a page and print its snapshot. `--mode full\|act\|read\|extract` |
+| `b4ai repl [URL]` | Browse from the terminal. Approvals are asked on the terminal |
+| `b4ai mcp` | Run as an MCP server over stdio, for AI apps |
+| `b4ai bench [URLS]...` | Compare token cost against raw HTML, page text and an accessibility tree. `--file`, `--playwright`, `--obscura <PATH>` |
+| `b4ai install-browser` | Download Google's headless Chrome (also done by `b4ai setup`) |
+| `b4ai policy` | Show the safety policy in effect. `b4ai policy init` writes a commented policy file |
+| `b4ai log` | Show the local activity log. `--days N` (default 7). `b4ai log wipe` deletes the log and its key |
+| `b4ai wallet ...` | Manage the agent's crypto wallets. See [wallets and payments](/wallet/) |
+
+## Options
+
+These work with every command.
+
+| Option | Does |
+|---|---|
+| `--allow-domain <DOMAIN>` | Only allow these sites and their subdomains. Repeatable |
+| `--block-domain <DOMAIN>` | Never allow these sites. Repeatable |
+| `--approve-cmd <COMMAND>` | A command that asks a person; exit code 0 means yes. The question is in `$B4AI_APPROVAL` |
+| `--approve-all` | Approve every sensitive action without asking. Only for fully trusted automation. Does not apply to the wallet |
+| `--policy <FILE>` | Safety policy file (default: `~/.config/b4ai/policy.toml` if it exists) |
+| `--profile <DIR>` | Keep cookies and logins in this folder between runs (default: a fresh profile every run) |
+| `--no-log` | Don't write the activity log |
+| `--no-wallet` | Don't offer the wallet to pages, and don't pay for pages |
+| `--no-block` | Don't block ads and trackers |
+| `--no-cookie-reject` | Leave cookie banners alone |
+| `--dev` | Record console messages and failed requests on every site, not just local ones |
+| `--max-chars <N>` | Size limit for one snapshot, in characters (default 24000) |
+| `--chrome <PATH>` | Path to a Chromium binary (default: found automatically, or `$B4AI_CHROME`) |
+| `--connect <WS_URL>` | Drive an already-running browser over CDP instead of launching one |
+
+## The terminal browser (`b4ai repl`)
+
+```
+go <url>              open a page
+click <n>             click element [n]
+type <n> <text>       type into element [n]
+submit <n> <text>     type, then press Enter
+select <n> <option>   choose a dropdown option
+press <key>           Enter, Tab, Escape, ArrowDown...
+scroll [up|down|top|bottom]
+back | forward | reload
+tab <n>               switch to tab n
+closetab [n]          close tab n (default: this one)
+upload <n> <file>...  choose files in an upload field (asks first; quote paths with spaces: "my file.pdf")
+snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
+shot [file.jpg]       save a screenshot
+quit
+```
+
+## Environment variables
+
+| Variable | Does |
+|---|---|
+| `B4AI_CHROME` | Path to the browser to use |
+| `B4AI_BIN` | Where the SDKs find the `b4ai` program |
+| `B4AI_WALLET_PASSPHRASE` | The wallet passphrase, instead of typing it |
+| `B4AI_WALLET_IMPORT_KEY` | A key for `b4ai wallet import`, instead of typing it |
+| `B4AI_CONFIG_DIR` | Where the policy file and log key live (default `~/.config/b4ai`) |
+| `B4AI_DATA_DIR` | Where wallets and the activity log live (default `~/.local/share/b4ai`) |
+| `B4AI_CACHE_DIR` | Where filter lists, scam lists and downloaded browsers live (default `~/.cache/b4ai`) |
+| `B4AI_DEBUG=1` | Print internal details |
+
+b4AI sets two variables for the `--approve-cmd` command: `B4AI_APPROVAL`, the question, and `B4AI_APPROVAL_SITE`, the site it is about.

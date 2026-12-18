@@ -1,0 +1,105 @@
+---
+// A box with a border drawn in ASCII characters (+ - |). It resizes with its content:
+// the edges are long runs of characters, clipped to the box.
+interface Props {
+	title?: string;
+	class?: string;
+	accent?: boolean;
+}
+const { title, class: className, accent } = Astro.props;
+const h = '-'.repeat(400);
+const v = '|\n'.repeat(300);
+---
+<div class:list={['box', className, { 'box-accent': accent }]}>
+	<span class="edge t" aria-hidden="true">{h}</span>
+	<span class="edge b" aria-hidden="true">{h}</span>
+	<span class="edge l" aria-hidden="true">{v}</span>
+	<span class="edge r" aria-hidden="true">{v}</span>
+	<span class="corner tl" aria-hidden="true">+</span>
+	<span class="corner tr" aria-hidden="true">+</span>
+	<span class="corner bl" aria-hidden="true">+</span>
+	<span class="corner br" aria-hidden="true">+</span>
+	{title && <span class="box-title">{title}</span>}
+	<div class="box-in"><slot /></div>
+</div>
+
+<style>
+	.box {
+		--c: var(--faint);
+		position: relative;
+		padding: 1.6em 2ch;
+		line-height: 1.6;
+		background: color-mix(in srgb, var(--bg) 88%, transparent);
+	}
+	.box-accent {
+		--c: var(--accent);
+	}
+	.edge,
+	.corner {
+		position: absolute;
+		color: var(--c);
+		user-select: none;
+		pointer-events: none;
+		line-height: 1.6;
+	}
+	.edge.t,
+	.edge.b {
+		left: 1ch;
+		right: 1ch;
+		height: 1.6em;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.edge.t {
+		top: 0;
+	}
+	.edge.b {
+		bottom: 0;
+	}
+	.edge.l,
+	.edge.r {
+		top: 1.6em;
+		bottom: 1.6em;
+		width: 1ch;
+		overflow: hidden;
+		white-space: pre;
+	}
+	.edge.l {
+		left: 0;
+	}
+	.edge.r {
+		right: 0;
+	}
+	.corner.tl {
+		top: 0;
+		left: 0;
+	}
+	.corner.tr {
+		top: 0;
+		right: 0;
+	}
+	.corner.bl {
+		bottom: 0;
+		left: 0;
+	}
+	.corner.br {
+		bottom: 0;
+		right: 0;
+	}
+	.box-title {
+		position: absolute;
+		top: 0;
+		left: 3ch;
+		padding-inline: 1ch;
+		background: var(--bg);
+		color: var(--ink);
+		line-height: 1.6;
+		white-space: nowrap;
+		max-width: calc(100% - 5ch);
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.box-in > :global(:last-child) {
+		margin-bottom: 0;
+	}
+</style>

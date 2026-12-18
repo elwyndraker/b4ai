@@ -1,0 +1,22 @@
+---
+// Layout for plain Markdown pages in src/pages (changelog and similar).
+import Base from './Base.astro';
+const { frontmatter } = Astro.props;
+---
+<Base title={frontmatter.title} description={frontmatter.description}>
+	<article class="wrap section">
+		{frontmatter.label && <p class="label">{frontmatter.label}</p>}
+		<h1>{frontmatter.title}</h1>
+		{frontmatter.lede && <p class="muted lede">{frontmatter.lede}</p>}
+		<div class="prose">
+			<slot />
+		</div>
+	</article>
+</Base>
+
+<style>
+	.lede {
+		max-width: 46rem;
+		margin-bottom: 2rem;
+	}
+</style>

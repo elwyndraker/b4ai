@@ -1,0 +1,158 @@
+---
+import '../styles/tokens.css';
+import '../styles/site.css';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import ThemeProvider from '../components/ThemeProvider.astro';
+import Backdrop from '../components/Backdrop.astro';
+import { site, docs } from '../site';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+const { title, description = `${site.name}: ${site.tagline}. Pages as compact text, safety built in, nothing sent home.` } =
+	Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : `${site.name}: ${site.tagline}`;
+const path = Astro.url.pathname;
+const nav = [
+	{ href: docs(), label: 'docs' },
+	{ href: '/pricing/', label: 'pricing' },
+	{ href: '/changelog/', label: 'changelog' },
+	{ href: '/security/', label: 'security' },
+];
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{fullTitle}</title>
+		<meta name="description" content={description} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="preload" href="/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
+		<meta name="color-scheme" content="light dark" />
+		<ThemeProvider />
+	</head>
+	<body>
+		<Backdrop />
+		<a class="skip" href="#main">Skip to content</a>
+		<header class="site-header">
+			<div class="wrap bar">
+				<a class="logo" href="/" aria-label={`${site.name} home`}>[<span class="accent">{site.name}</span>]</a>
+				<nav aria-label="Main">
+					{nav.map((n) => (
+						<a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>
+							{n.label}
+						</a>
+					))}
+					{site.github && <a href={site.github}>github</a>}
+				</nav>
+				<ThemeToggle />
+			</div>
+		</header>
+		<main id="main">
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="wrap">
+				<div class="rule" aria-hidden="true">{'='.repeat(200)}</div>
+				<div class="foot">
+					<div>
+						<span class="ink">[{site.name}]</span> <span class="muted">{site.tagline}.</span>
+						<br /><span class="muted">This site has no trackers, no cookies and no analytics.</span>
+					</div>
+					<nav aria-label="Footer">
+						<a href={docs()}>docs</a>
+						<a href="/changelog/">changelog</a>
+						<a href="/security/">security</a>
+						<a href="/terms/">terms</a>
+						<a href="/privacy/">privacy</a>
+						<a href="/acceptable-use/">acceptable use</a>
+					</nav>
+				</div>
+			</div>
+		</footer>
+	</body>
+</html>
+
+<style>
+	.skip {
+		position: absolute;
+		left: -999px;
+	}
+	.skip:focus {
+		left: 1rem;
+		top: 1rem;
+		background: var(--ink);
+		color: var(--bg);
+		padding: 0.5rem 1rem;
+		z-index: 100;
+	}
+	.site-header {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		background: color-mix(in srgb, var(--bg) 94%, transparent);
+		border-bottom: 1px dashed var(--line);
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 2rem;
+		height: 3.5rem;
+	}
+	.logo {
+		color: var(--ink);
+		text-decoration: none;
+		font-size: 1.125rem;
+	}
+	.bar nav {
+		display: flex;
+		gap: 1.5rem;
+		margin-left: auto;
+		font-size: 0.875rem;
+	}
+	.bar nav a,
+	.foot nav a {
+		color: var(--muted);
+		text-decoration: none;
+	}
+	.bar nav a:hover,
+	.foot nav a:hover,
+	.bar nav a[aria-current='page'] {
+		color: var(--accent);
+	}
+	.bar nav a[aria-current='page']::before {
+		content: '>';
+	}
+	.site-footer {
+		padding-block: 3rem 2.5rem;
+		font-size: 0.875rem;
+	}
+	.foot {
+		display: flex;
+		justify-content: space-between;
+		gap: 2rem;
+		flex-wrap: wrap;
+		margin-top: 1rem;
+	}
+	.foot nav {
+		display: flex;
+		gap: 1.25rem;
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+	@media (max-width: 40rem) {
+		.bar {
+			gap: 1rem;
+		}
+		.bar nav {
+			gap: 0.9rem;
+		}
+	}
+	@media (max-width: 30rem) {
+		.bar nav a:nth-child(n + 3) {
+			display: none;
+		}
+	}
+</style>
