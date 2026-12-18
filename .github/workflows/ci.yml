@@ -26,6 +26,9 @@ jobs:
           B4AI_CHROME: /usr/bin/google-chrome
           # The hosted runner's kernel settings block Chrome's sandbox.
           B4AI_NO_SANDBOX: "1"
+          # Each browser test starts its own Chrome; on the small runner, nine at once can take
+          # longer than the 30-second start limit.
+          RUST_TEST_THREADS: "2"
       - name: Build b4AI for the SDK tests
         run: cargo build
       - uses: actions/setup-python@v5
