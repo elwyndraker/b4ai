@@ -74,4 +74,4 @@ If this policy changes, we'll update the date at the top and note important chan
 
 ## 8. Contact
 
-[Company], [address]. [hello@b4ai.xyz](mailto:hello@b4ai.xyz)
+b4AI: [hello@b4ai.xyz](mailto:hello@b4ai.xyz)
