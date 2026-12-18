@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/b4ai-cdp", "crates/b4ai-core", "crates/b4ai-blocklist", "crates/b4ai-guard", "crates/b4ai-wallet", "crates/b4ai-chromium", "crates/b4ai-cli"]
+members = ["crates/b4ai-cdp", "crates/b4ai-core", "crates/b4ai-blocklist", "crates/b4ai-guard", "crates/b4ai-vault", "crates/b4ai-wallet", "crates/b4ai-chromium", "crates/b4ai-cli"]
 
 [workspace.package]
 version = "0.1.2"
@@ -15,6 +15,7 @@ b4ai-core = { path = "crates/b4ai-core" }
 b4ai-chromium = { path = "crates/b4ai-chromium" }
 b4ai-blocklist = { path = "crates/b4ai-blocklist" }
 b4ai-guard = { path = "crates/b4ai-guard" }
+b4ai-vault = { path = "crates/b4ai-vault" }
 b4ai-wallet = { path = "crates/b4ai-wallet" }
 
 adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }

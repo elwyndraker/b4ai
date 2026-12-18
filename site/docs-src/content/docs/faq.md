@@ -25,7 +25,7 @@ No, and it doesn't try to. b4AI is for agents acting on your behalf, within site
 
 ### Can my agent log in to sites?
 
-Today it can type a password, and b4AI asks you first every time. A vault that logs in without the AI ever seeing the password is [planned](/identity/).
+Yes, without seeing your passwords. Save a login with `b4ai logins add github.com`; when the agent is on the sign-in page, b4AI fills in the username, password and (if you saved the key) the one-time code itself, after asking you. You choose which logins each agent may use. See [saved logins](/identity/).
 
 ### Can it spend my money?
 

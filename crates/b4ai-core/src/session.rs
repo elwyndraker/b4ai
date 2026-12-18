@@ -38,12 +38,18 @@ impl<B: Backend> Session<B> {
     /// navigation, otherwise only what changed.
     pub async fn act(&mut self, action: Action) -> Result<String> {
         self.backend.perform(&action).await?;
+        self.report(&action.describe()).await
+    }
+
+    /// After something was done to the page (by `act`, or by several steps
+    /// done straight on the backend): `what`, then what changed.
+    pub async fn report(&mut self, what: &str) -> Result<String> {
         let snap = self.backend.snapshot(Mode::Full, self.max_chars).await?;
         let body = match &self.last {
             Some(prev) if prev.url == snap.url => diff_snapshots(prev, &snap).unwrap_or_else(|| snap.render()),
             _ => snap.render(),
         };
         self.last = Some(snap);
-        Ok(format!("{}\n{}", action.describe(), body))
+        Ok(format!("{what}\n{body}"))
     }
 }

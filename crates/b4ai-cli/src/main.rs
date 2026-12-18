@@ -7,6 +7,7 @@ macro_rules! say {
 }
 
 mod bench;
+mod logins;
 mod mcp;
 mod repl;
 mod setup;
@@ -76,6 +77,10 @@ pub struct BrowserArgs {
     /// profile every run).
     #[arg(long, global = true, value_name = "DIR")]
     profile: Option<PathBuf>,
+    /// Only let the agent use the saved logins for these sites (instead of
+    /// the policy file's [logins] list). Repeatable.
+    #[arg(long = "use-login", global = true, value_name = "SITE")]
+    use_logins: Vec<String>,
     /// Don't write the activity log.
     #[arg(long, global = true)]
     no_log: bool,
@@ -116,6 +121,9 @@ impl BrowserArgs {
         p.domains.block.extend(self.block_domains.iter().cloned());
         if self.no_log {
             p.log.enabled = false;
+        }
+        if !self.use_logins.is_empty() {
+            p.logins.allow = self.use_logins.clone();
         }
         Ok(p)
     }
@@ -248,6 +256,12 @@ enum Command {
         #[command(subcommand)]
         action: Option<PolicyAction>,
     },
+    /// Save the logins the agent may use: b4AI types the password itself,
+    /// so the AI never sees it.
+    Logins {
+        #[command(subcommand)]
+        action: logins::LoginsAction,
+    },
     /// Manage the agent's crypto wallets (EVM and Solana).
     Wallet {
         #[command(subcommand)]
@@ -315,6 +329,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Policy { action } => policy_cmd(b, action),
         Command::Log { action, days } => log_cmd(b, action, days),
+        Command::Logins { action } => logins::run(b, action),
         Command::Wallet { action } => wallet::run(b, action).await,
     }
 }
@@ -352,6 +367,12 @@ fn policy_cmd(b: &BrowserArgs, action: Option<PolicyAction>) -> Result<()> {
     say!("blocked sites: {}", list(p.domains.block.iter().map(String::as_str).collect(), "none"));
     say!("hidden from the AI: {}", list(p.privacy.redact.iter().map(|k| k.key()).collect(), "nothing"));
     say!("injection warnings: {}", if p.privacy.injection_warnings { "on" } else { "off" });
+    let logins = if p.logins.allow.iter().any(|s| s.trim() == "*") {
+        "all of them".to_string()
+    } else {
+        list(p.logins.allow.iter().map(String::as_str).collect(), "none")
+    };
+    say!("saved logins the agent may use: {logins}");
     if p.log.enabled {
         let dir = b4ai_guard::data_dir().map(|d| d.join("audit").display().to_string()).unwrap_or_default();
         say!("activity log: on, kept {} days, in {dir}", p.log.keep_days);

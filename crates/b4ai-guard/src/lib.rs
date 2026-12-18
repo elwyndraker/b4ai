@@ -22,8 +22,8 @@ use b4ai_core::{Action, ActionFacts, Backend, Mode, Session, normalize_url};
 
 pub use approve::{AllowAll, ApprovalRequest, Approver, Chain, CommandApprover, Decision, NoHuman, TerminalApprover};
 pub use audit::AuditLog;
-pub use domains::{DomainRules, host_of};
-pub use policy::{Category, DEFAULT_POLICY_TOML, Policy, WalletPolicy, WhenUnavailable};
+pub use domains::{DomainRules, host_matches, host_of};
+pub use policy::{Category, DEFAULT_POLICY_TOML, Logins, Policy, WalletPolicy, WhenUnavailable};
 pub use redact::{Pii, Redactor};
 
 /// `$B4AI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/b4ai`, else `~/.config/b4ai`.
@@ -103,31 +103,39 @@ impl Guard {
             return Err(e);
         }
 
-        let kinds: Vec<Category> = policy::classify(action, facts, &self.visited, &self.policy.domains)
-            .into_iter()
-            .filter(|c| self.policy.approval.ask.contains(c))
-            .collect();
+        let kinds = policy::classify(action, facts, &self.visited, &self.policy.domains);
+        let labels = kinds.iter().map(|k| k.label()).collect::<Vec<_>>().join(", ");
+        let summary = summarize(action, facts, &labels);
+        self.ask(kinds, &summary, &site, &log_action(action)).await
+    }
+
+    /// Ask a person about an action of these kinds, if the policy says to.
+    /// `summary` is shown to the person; `what` goes in the activity log
+    /// (never anything secret). Returns a note for the agent when a person
+    /// approved, and an error when the action is not allowed.
+    pub async fn ask(&mut self, kinds: Vec<Category>, summary: &str, site: &str, what: &str) -> Result<Option<String>> {
+        let kinds: Vec<Category> = kinds.into_iter().filter(|c| self.policy.approval.ask.contains(c)).collect();
         if kinds.is_empty() {
             return Ok(None);
         }
         let labels = kinds.iter().map(|k| k.label()).collect::<Vec<_>>().join(", ");
-        let req = ApprovalRequest { summary: summarize(action, facts, &labels), site: site.clone(), categories: kinds };
+        let req = ApprovalRequest { summary: summary.to_string(), site: site.to_string(), categories: kinds };
         match self.approver.approve(&req).await {
             Decision::Approved => {
-                self.log(action, &site, "approved", &labels);
+                self.record(what, site, "approved", &labels);
                 Ok(Some(format!("approved by the user: {}", req.summary)))
             }
             Decision::Denied => {
-                self.log(action, &site, "denied", &labels);
+                self.record(what, site, "denied", &labels);
                 bail!("not allowed: the user said no to: {}. Don't try again unless the user asks.", req.summary)
             }
             Decision::Unavailable => match self.policy.approval.when_unavailable {
                 WhenUnavailable::Allow => {
-                    self.log(action, &site, "allowed", &format!("{labels}; nobody to ask"));
+                    self.record(what, site, "allowed", &format!("{labels}; nobody to ask"));
                     Ok(None)
                 }
                 WhenUnavailable::Deny => {
-                    self.log(action, &site, "denied", &format!("{labels}; nobody to ask"));
+                    self.record(what, site, "denied", &format!("{labels}; nobody to ask"));
                     bail!(
                         "not allowed: {} needs a person's approval ({labels}), but there is no way to ask one. \
                          Tell the user; they can approve it by setting up approvals (see `b4ai policy`).",
@@ -169,8 +177,13 @@ impl Guard {
     }
 
     fn log(&self, action: &Action, site: &str, outcome: &str, detail: &str) {
+        self.record(&log_action(action), site, outcome, detail);
+    }
+
+    /// Write a line to the activity log. `what` must hold nothing secret.
+    pub fn record(&self, what: &str, site: &str, outcome: &str, detail: &str) {
         if let Some(a) = &self.audit
-            && let Err(e) = a.record(&log_action(action), site, outcome, detail)
+            && let Err(e) = a.record(what, site, outcome, detail)
         {
             eprintln!("b4ai: could not write the activity log: {e:#}");
         }

@@ -1,32 +1,69 @@
 ---
-title: Agent identity (planned)
-description: How you will give your agent logins, an email address and a verifiable identity.
+title: Saved logins and agent identity
+description: Let your agent log in to sites as you, without the AI ever seeing your passwords.
 ---
 
+Your agent's identity is **yours to give**. You choose which of your logins it may use, and b4AI types the password itself, so it never reaches the AI.
+
+## Save a login
+
+```sh
+b4ai logins add github.com                 # asks for the username and password (not shown as you type)
+b4ai logins add github.com --code          # also save the two-step key, for one-time codes
+b4ai logins list                           # sites and usernames, never passwords
+b4ai logins remove github.com
+b4ai logins forget --yes                   # delete every saved login
+```
+
+A login saved for `github.com` also works on its subdomains, such as `gist.github.com`. Saving a site again replaces its login.
+
+**Two-step codes.** With `--code`, paste the key the site showed when you turned on two-step verification: the text under the QR code, or the whole `otpauth://` link. b4AI then makes the six-digit codes itself, like an authenticator app. Without it, the agent stops at the code page and asks you for the code.
+
+## Let the agent log in
+
+The agent opens the site's sign-in page and calls `browser_login` (`login` in `b4ai repl`). b4AI then:
+
+1. Finds the sign-in fields on the page.
+2. Checks that the page belongs to the site the login was saved for, and uses a secure connection (https). Otherwise nothing is filled in.
+3. Asks you: *The AI agent wants to log in to github.com as octocat with the saved login. Allow it?*
+4. Types the username, the password and, if you saved the key, the one-time code. It handles sign-ins split over several pages (email first, then the password, then the code).
+5. Tells the agent only what happened: logged in, or the password wasn't accepted, or a code is needed.
+
+The password never appears in what the agent reads: password fields show `•••`, and the activity log records only that a login happened.
+
+## Choose which logins an agent may use
+
+By default an agent may use every saved login, and you approve each time. To limit it, list the sites in the [policy file](/policy/):
+
+```toml
+[logins]
+allow = ["github.com", "shop.example"]   # or [] for none
+```
+
+Or per AI app, on the command line: `b4ai mcp --use-login github.com`. Give each agent its own policy file (`--policy`) to give each one different logins.
+
+## Where the logins are kept
+
+- In one file, `~/.local/share/b4ai/vault/vault.json`, encrypted with XChaCha20-Poly1305.
+- Its key is in your system's keychain: the macOS Keychain, Windows Credential Manager, or the Secret Service on Linux (GNOME Keyring, KWallet).
+- Where there is no keychain (a server, for example), the logins are locked with a passphrase instead. AI apps can't type one, so set `B4AI_VAULT_PASSPHRASE` in the app's settings for b4ai:
+
+```json
+{
+  "mcpServers": {
+    "b4ai": { "command": "b4ai", "args": ["mcp"], "env": { "B4AI_VAULT_PASSPHRASE": "..." } }
+  }
+}
+```
+
+The vault is opened for each login and wiped from memory afterwards. There is no command that shows a saved password.
+
+## Coming next
+
 :::caution[Not built yet]
-This page describes planned work. None of it is available today. Until it is, an agent that logs in types the password itself, and b4AI asks you first every time.
+These parts are planned. None of them is available today.
 :::
 
-Your agent's identity is **yours to give**. b4AI won't hand out identities. It will give you the tools to share what you choose, safely, and walk you through each step.
-
-## What you will be able to do
-
-### 1. Save your logins in a vault
-
-You save a site's password once, in a locked store on your computer that is tied to the operating system's keychain. When the agent needs to log in, the browser fills in the password itself. The agent only learns that it is logged in. The password never enters the AI's context.
-
-### 2. Choose what each agent may use
-
-For example: your shopping agent may use your shop login, but not your bank. You can change or withdraw this at any time.
-
-### 3. Give the agent an email address (optional)
-
-This is for signing up to sites and receiving verification codes, without handing the agent your own inbox.
-
-### 4. Let websites verify your agent (optional)
-
-With a signed identity (the Web Bot Auth standard), sites can check that a visit comes from an accountable agent and not an anonymous scraper. b4AI will create the signing key and keep it in the keychain.
-
-## How setup will guide you
-
-`b4ai setup` will gain steps such as "add your first login" and "choose which logins this agent may use", and this page will become the full guide.
+- **An email address for the agent**, for signing up to sites and receiving verification codes, without handing over your own inbox.
+- **A verifiable identity** (the Web Bot Auth standard), so sites can check that a visit comes from an accountable agent and not an anonymous scraper.
+- **A separate process for secrets**, so saved passwords and wallet keys live apart from the browser.

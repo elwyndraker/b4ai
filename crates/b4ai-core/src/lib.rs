@@ -46,6 +46,25 @@ pub struct TargetFacts {
     pub form_has_card: bool,
 }
 
+/// The sign-in fields found on the page, so a saved login can be filled in
+/// without the AI ever seeing the password. Each field is an element number.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct LoginForm {
+    /// The address of the frame the fields are in. A saved login is only
+    /// filled into the site it was saved for.
+    pub url: String,
+    #[serde(default)]
+    pub username: Option<u32>,
+    #[serde(default)]
+    pub password: Option<u32>,
+    /// A one-time code field (two-step verification).
+    #[serde(default)]
+    pub code: Option<u32>,
+    /// The button that sends the form, if there is one.
+    #[serde(default)]
+    pub submit: Option<u32>,
+}
+
 /// Turn what an agent typed ("example.com", "localhost:3000") into a full URL.
 pub fn normalize_url(url: &str) -> String {
     let u = url.trim();
@@ -256,6 +275,11 @@ pub trait Backend {
     /// JPEG screenshots, for visual checks only: the viewport, or the whole
     /// page as several viewport-sized pictures, at an optional screen size.
     async fn screenshot(&mut self, opts: &ShotOptions) -> Result<Screenshots>;
+    /// The sign-in fields on the current page, if any. Engines that can't
+    /// find them say there are none.
+    async fn login_form(&mut self) -> Result<Option<LoginForm>> {
+        Ok(None)
+    }
 }
 
 /// A screen size to look at a page with.

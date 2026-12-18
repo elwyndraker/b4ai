@@ -68,7 +68,7 @@ export default defineConfig({
 						{ label: 'Security model', slug: 'security-model' },
 						{ label: 'Wallets and payments', slug: 'wallet' },
 						{ label: 'Testing your web app', slug: 'dev-mode' },
-						{ label: 'Agent identity (planned)', slug: 'identity' },
+						{ label: 'Saved logins and identity', slug: 'identity' },
 						{ label: 'Self-hosting', slug: 'self-hosting' },
 					],
 				},

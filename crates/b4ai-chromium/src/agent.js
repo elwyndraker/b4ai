@@ -473,6 +473,46 @@
     };
   };
 
+  // ---- sign-in fields, so the vault can fill a saved login ----
+  // Only fields a person could use: visible and editable. "new-password"
+  // fields (sign-up, change password) are never filled.
+  const USER_HINT = /user|login|e-?mail|account|identifier|phone|handle|benutzer|correo|utilisateur/i;
+  const CODE_HINT = /one.?time|\botp\b|totp|2fa|mfa|two.?factor|verification|verify|auth(entication)?.?code|security.?code|\bcode\b/i;
+  const NOT_CODE = /promo|coupon|gift|voucher|discount|referral|invite|zip|postal|post.?code|country|area.?code/i;
+  const SUBMIT_HINT = /^(sign ?in|log ?in|login|next|continue|verify|submit|weiter|anmelden|connexion|se connecter|iniciar sesi[oó]n|entrar|accedi)$/i;
+  ab.loginForm = () => {
+    const typeOf = (el) => (el.getAttribute('type') || 'text').toLowerCase();
+    const auto = (el) => (el.getAttribute('autocomplete') || '').toLowerCase();
+    const hint = (el) => [el.name, el.id, auto(el), el.getAttribute('aria-label'), el.placeholder,
+      el.labels && el.labels[0] && el.labels[0].textContent].join(' ');
+    const usable = (el) => !el.disabled && !el.readOnly && visible(el);
+    const inputs = Array.from(document.querySelectorAll('input')).filter(usable);
+    const texty = (el) => ['text', 'email', 'tel', 'number', ''].includes(typeOf(el));
+    const password = inputs.find((el) => typeOf(el) === 'password' && !auto(el).includes('new-password'));
+    const scope = password ? (password.form || password.closest('form') || document) : document;
+    const inScope = (el) => scope === document || scope.contains(el);
+    const code = inputs.find((el) => texty(el) && (auto(el) === 'one-time-code' || (CODE_HINT.test(hint(el)) && !NOT_CODE.test(hint(el)))));
+    const candidates = inputs.filter((el) => texty(el) && el !== code && inScope(el));
+    let username = candidates.find((el) => /username|email/.test(auto(el)))
+      || candidates.find((el) => typeOf(el) === 'email' || USER_HINT.test(hint(el)));
+    if (!username && password) {
+      // The text field just before the password, in page order.
+      const before = candidates.filter((el) => el.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING);
+      username = before[before.length - 1] || null;
+    }
+    if (!password && !username && !code) return null;
+    const anchor = password || username || code;
+    const form = anchor.form || anchor.closest('form');
+    // A button named like "Sign in" or "Next", else the form's submit button.
+    const pool = Array.from((form || document).querySelectorAll('button, input[type=submit], input[type=image], [role=button]')).filter(usable);
+    const label = (b) => clean(b.innerText || b.value || b.getAttribute('aria-label'));
+    const named = pool.find((b) => SUBMIT_HINT.test(label(b)));
+    const formSubmit = form && pool.find((b) => b.tagName === 'INPUT' || (b.tagName === 'BUTTON' && ['submit', ''].includes((b.getAttribute('type') || '').toLowerCase())));
+    const submit = named || formSubmit || null;
+    const num = (el) => el ? idFor(el, interactiveRole(el, getComputedStyle(el)) || el.tagName.toLowerCase(), nameOf(el)) : null;
+    return { url: location.href, username: num(username), password: num(password), code: num(code), submit: num(submit) };
+  };
+
   // ---- file upload: the file input behind an element ----
   // Sites often hide the real <input type=file> behind a styled button or
   // label; find the input that element stands for.

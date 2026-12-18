@@ -19,6 +19,7 @@ b4ai [OPTIONS] <COMMAND>
 | `b4ai install-browser` | Download Google's headless Chrome (also done by `b4ai setup`) |
 | `b4ai policy` | Show the safety policy in effect. `b4ai policy init` writes a commented policy file |
 | `b4ai log` | Show the local activity log. `--days N` (default 7). `b4ai log wipe` deletes the log and its key |
+| `b4ai logins ...` | Save the logins the agent may use: `add <site>` (`--username`, `--code`), `list`, `remove <site>`, `forget --yes`. See [saved logins](/identity/) |
 | `b4ai wallet ...` | Manage the agent's crypto wallets. See [wallets and payments](/wallet/) |
 
 ## Options
@@ -32,6 +33,7 @@ These work with every command.
 | `--approve-cmd <COMMAND>` | A command that asks a person; exit code 0 means yes. The question is in `$B4AI_APPROVAL` |
 | `--approve-all` | Approve every sensitive action without asking. Only for fully trusted automation. Does not apply to the wallet |
 | `--policy <FILE>` | Safety policy file (default: `~/.config/b4ai/policy.toml` if it exists) |
+| `--use-login <SITE>` | Only let the agent use the saved logins for these sites, instead of the policy file's list. Repeatable |
 | `--profile <DIR>` | Keep cookies and logins in this folder between runs (default: a fresh profile every run) |
 | `--no-log` | Don't write the activity log |
 | `--no-wallet` | Don't offer the wallet to pages, and don't pay for pages |
@@ -53,6 +55,7 @@ select <n> <option>   choose a dropdown option
 press <key>           Enter, Tab, Escape, ArrowDown...
 scroll [up|down|top|bottom]
 back | forward | reload
+login                 log in to this page's site with its saved login (asks first)
 tab <n>               switch to tab n
 closetab [n]          close tab n (default: this one)
 upload <n> <file>...  choose files in an upload field (asks first; quote paths with spaces: "my file.pdf")
@@ -71,8 +74,10 @@ quit
 | `B4AI_BIN` | Where the SDKs find the `b4ai` program |
 | `B4AI_WALLET_PASSPHRASE` | The wallet passphrase, instead of typing it |
 | `B4AI_WALLET_IMPORT_KEY` | A key for `b4ai wallet import`, instead of typing it |
+| `B4AI_VAULT_PASSPHRASE` | The passphrase for saved logins, where there is no system keychain. AI apps need it in their settings for b4ai |
+| `B4AI_LOGIN_PASSWORD`, `B4AI_LOGIN_TOTP` | The password and two-step key for `b4ai logins add`, instead of typing them |
 | `B4AI_CONFIG_DIR` | Where the policy file and log key live (default `~/.config/b4ai`) |
-| `B4AI_DATA_DIR` | Where wallets and the activity log live (default `~/.local/share/b4ai`) |
+| `B4AI_DATA_DIR` | Where saved logins, wallets and the activity log live (default `~/.local/share/b4ai`) |
 | `B4AI_CACHE_DIR` | Where filter lists, scam lists and downloaded browsers live (default `~/.cache/b4ai`) |
 | `B4AI_DEBUG=1` | Print internal details |
 

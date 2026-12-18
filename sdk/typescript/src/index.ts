@@ -245,6 +245,14 @@ export class Browser {
     );
     return this.call("browser_upload", { id, paths: list });
   }
+  /**
+   * Log in to the current page's site with the login the user saved
+   * (`b4ai logins add`). b4AI types the password itself; it never comes back
+   * to you. The user is asked first. Open the sign-in page first.
+   */
+  login(): Promise<string> {
+    return this.call("browser_login", {});
+  }
   /** Click element [id]; returns what changed. */
   click(id: number): Promise<string> {
     return this.call("browser_click", { id });

@@ -38,6 +38,7 @@ try {
 | `goto(url)` | Open a page; returns it as text with numbered elements |
 | `snapshot(mode)` | The whole page again: `"full"`, `"act"` (cheapest), `"read"` or `"extract"` |
 | `extract()` | The page's `tables`, `lists` (products, search results…) and schema.org `metadata`, plus safety `warnings` |
+| `login()` | Log in to the current page's site with the login the user saved (`b4ai logins add`). b4AI types the password; it never comes back to you. Asks the user first |
 | `upload(id, paths)` | Choose local files in an upload field. Asks you first; key and password files are always refused |
 | `click(id)`, `type(id, text, submit?)`, `select(id, value)`, `press(key)` | Act on element `[id]`; returns what changed |
 | `scroll(direction)`, `back()`, `switchTab(i)`, `closeTab(i?)` | Move around |

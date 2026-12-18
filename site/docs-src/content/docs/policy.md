@@ -44,6 +44,13 @@ injection_warnings = true
 enabled = true
 keep_days = 30
 
+[logins]
+# Saved logins (`b4ai logins add`) the agent may use, by site: b4AI types
+# the password itself and the AI never sees it. "*" = every saved login,
+# [] = none, or a list such as ["github.com", "shop.example"]. Each login
+# is still shown to a person first while "login" is in [approval] ask.
+allow = ["*"]
+
 [wallet]
 # Networks the agent may use: base, ethereum, solana. These are mainnets:
 # every payment spends real money.

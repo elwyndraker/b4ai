@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Sign in to Example</title></head>
+<body>
+  <header><input name="q" placeholder="Search"> <label>Newsletter <input type="email" name="news" placeholder="Your email"></label></header>
+  <h1>Sign in to Example</h1>
+  <form id="f">
+    <label>Username or email <input name="login" autocomplete="username"></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="msg"></p>
+  <script>
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.login.value === 'ada' && f.password.value === 'hunter22') {
+        document.body.innerHTML = '<h1>Welcome, ada</h1><p>You are signed in.</p>';
+      } else {
+        document.getElementById('msg').textContent = 'Incorrect username or password.';
+        f.password.value = '';
+      }
+    });
+  </script>
+</body>
+</html>

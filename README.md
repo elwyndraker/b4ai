@@ -67,6 +67,12 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
   scam lists.
 - **Fresh profile every run**, and an encrypted activity log on your own computer.
 
+**Saved logins**
+- Save a site's login once (`b4ai logins add github.com`). When the agent is on the sign-in page, b4AI types the
+  username, password and one-time code itself, after you approve: **the AI never sees your password.**
+- The key is kept in your system's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). You
+  choose which logins each agent may use. See [saved logins](https://docs.b4ai.xyz/identity/).
+
 **Crypto wallets (optional)**
 - EVM (Ethereum, Base) and Solana wallets the agent can use, with x402 payments for paid pages and APIs.
 - **Mainnet only, so it spends real money.** A person approves every signature and transfer by default, hard limits
@@ -183,7 +189,7 @@ claude mcp add b4ai -- b4ai mcp
 ```
 
 Tools: `browser_navigate`, `browser_snapshot`, `browser_extract`, `browser_click`, `browser_type`, `browser_select`,
-`browser_upload`, `browser_press`, `browser_scroll`, `browser_back`, `browser_tab`, `browser_screenshot`,
+`browser_upload`, `browser_login`, `browser_press`, `browser_scroll`, `browser_back`, `browser_tab`, `browser_screenshot`,
 `browser_console`, `browser_requests`, `wallet_info`, `wallet_send`, `wallet_fetch`.
 See [Connect an AI app](https://docs.b4ai.xyz/mcp/).
 
@@ -255,6 +261,7 @@ cd sdk/typescript && npm install && npm test             # TypeScript SDK
 | `crates/b4ai-core` | Engine-independent agent layer: snapshots, actions, diffs, the `Backend` trait |
 | `crates/b4ai-chromium` | Chromium backend: tabs, frames, blocking, cookie banners; `agent.js` builds snapshots in the page |
 | `crates/b4ai-cdp` | Minimal Chrome DevTools Protocol client and browser launcher |
+| `crates/b4ai-vault` | Saved logins: encrypted vault with its key in the OS keychain, filling sign-in forms, one-time codes |
 | `crates/b4ai-guard` | Safety layer: policy, approvals, site rules, personal-data hiding, injection warnings, activity log |
 | `crates/b4ai-blocklist` | Ad, tracker and annoyance blocking |
 | `crates/b4ai-wallet` | EVM and Solana wallets: keystore, transfers, x402, decoding and simulation, scam lists |

@@ -40,6 +40,7 @@ If your app can ask you questions itself (MCP "elicitation"), the approval quest
 | `browser_type` | Replace the text in field `id` with `text`; `submit: true` presses Enter afterwards |
 | `browser_select` | Choose option `value` (its visible text) in dropdown `id` |
 | `browser_upload` | Choose local files (`paths`) in upload field `id`, or the button beside a hidden one. Asks you first; key and password files are always refused |
+| `browser_login` | Log in to the current page's site with the login you saved (`b4ai logins add`). b4AI types the password itself; the AI never sees it. Asks you first. See [saved logins](/identity/) |
 | `browser_press` | Press a `key`: Enter, Tab, Escape, ArrowDown, PageDown… |
 | `browser_scroll` | Scroll `direction`: `down`, `up`, `top` or `bottom` |
 | `browser_back` | Go back to the previous page |

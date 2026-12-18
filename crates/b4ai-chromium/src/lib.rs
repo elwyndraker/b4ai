@@ -14,7 +14,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use b4ai_blocklist::Blocker;
 use b4ai_cdp::{Browser, Connection, LaunchOptions};
 use b4ai_core::{
-    Action, ActionFacts, Backend, Mode, Screenshots, ScrollDir, ShotOptions, Snapshot, WalletProvider, normalize_url,
+    Action, ActionFacts, Backend, LoginForm, Mode, Screenshots, ScrollDir, ShotOptions, Snapshot, WalletProvider,
+    normalize_url,
 };
 use b4ai_guard::DomainRules;
 use base64::Engine as _;
@@ -910,6 +911,18 @@ impl Backend for ChromiumBackend {
         self.leave_blocked_page().await;
         self.settle_payment().await?;
         Ok(())
+    }
+
+    async fn login_form(&mut self) -> Result<Option<LoginForm>> {
+        // The top frame first, then embedded sign-in frames.
+        for frame in self.tab_frames() {
+            match self.eval_in(&frame, "__b4ai.loginForm()").await {
+                Ok(Value::Null) => continue,
+                Ok(v) => return Ok(Some(serde_json::from_value(v).context("reading the sign-in fields")?)),
+                Err(e) => debug(&format!("looking for sign-in fields: {e:#}")),
+            }
+        }
+        Ok(None)
     }
 
     async fn inspect(&mut self, action: &Action) -> Result<ActionFacts> {

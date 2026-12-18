@@ -24,7 +24,8 @@ pub enum Category {
     Delete,
     /// Submitting a login form.
     Login,
-    /// Typing into a password field (the vault in Phase 3 avoids this).
+    /// Typing into a password field (a saved login avoids this: b4AI types
+    /// the password itself).
     Password,
     /// Opening a site not visited before in this session.
     NewSite,
@@ -166,6 +167,28 @@ impl Default for WalletPolicy {
     }
 }
 
+/// Which saved logins (`b4ai logins add`) the agent may use.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Logins {
+    /// Sites whose saved login the agent may use (a site also covers its
+    /// subdomains). "*" means every saved login; empty means none.
+    pub allow: Vec<String>,
+}
+
+impl Default for Logins {
+    fn default() -> Self {
+        Self { allow: vec!["*".into()] }
+    }
+}
+
+impl Logins {
+    /// The agent may use the login saved for `site`.
+    pub fn allows(&self, site: &str) -> bool {
+        self.allow.iter().any(|r| r.trim() == "*" || crate::domains::host_matches(site, r))
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
@@ -173,6 +196,7 @@ pub struct Policy {
     pub domains: DomainRules,
     pub privacy: Privacy,
     pub log: Log,
+    pub logins: Logins,
     pub wallet: WalletPolicy,
 }
 
@@ -210,6 +234,13 @@ injection_warnings = true
 # It never contains page content or what was typed.
 enabled = true
 keep_days = 30
+
+[logins]
+# Saved logins (`b4ai logins add`) the agent may use, by site: b4AI types
+# the password itself and the AI never sees it. "*" = every saved login,
+# [] = none, or a list such as ["github.com", "shop.example"]. Each login
+# is still shown to a person first while "login" is in [approval] ask.
+allow = ["*"]
 
 [wallet]
 # Networks the agent may use: base, ethereum, solana. These are mainnets:

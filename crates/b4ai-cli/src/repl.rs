@@ -21,6 +21,8 @@ commands:
   press <key>           Enter, Tab, Escape, ArrowDown...
   scroll [up|down|top|bottom]
   back | forward | reload
+  login                 log in to this page's site with its saved login
+                        (b4ai logins add); asks first
   tab <n>               switch to tab n
   closetab [n]          close tab n (default: this one)
   snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
@@ -53,6 +55,10 @@ pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
         let rest = rest.trim();
         let result = match cmd {
             "help" | "?" => Ok(HELP.to_string()),
+            "login" => match b4ai_vault::Vault::open().and_then(|v| v.unlock(b4ai_vault::passphrase)) {
+                Ok(vault) => b4ai_vault::log_in(&mut s, &vault).await,
+                Err(e) => Err(e),
+            },
             "snap" => match rest.parse::<Mode>() {
                 Ok(m) => s.observe(m).await,
                 Err(e) => Err(e),

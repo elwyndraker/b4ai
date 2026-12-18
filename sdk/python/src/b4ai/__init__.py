@@ -200,6 +200,13 @@ class Browser:
             paths = [paths]
         return self.call("browser_upload", {"id": id, "paths": [os.path.abspath(os.path.expanduser(p)) for p in paths]})
 
+    def login(self) -> str:
+        """Log in to the current page's site with the login the user saved
+        (`b4ai logins add`). b4AI types the password itself; it never comes
+        back to you. The user is asked first. Open the sign-in page first.
+        """
+        return self.call("browser_login", {})
+
     def click(self, id: int) -> str:
         """Click element [id]; returns what changed."""
         return self.call("browser_click", {"id": id})

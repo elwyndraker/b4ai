@@ -42,6 +42,12 @@ impl DomainRules {
     }
 }
 
+/// `host` is `rule` or a subdomain of it ("shop.example.com" matches
+/// "example.com"). A leading "*." in the rule means the same.
+pub fn host_matches(host: &str, rule: &str) -> bool {
+    matches(host, rule)
+}
+
 /// `host` is `rule` or a subdomain of it. A leading "*." in the rule is
 /// accepted and means the same.
 fn matches(host: &str, rule: &str) -> bool {
