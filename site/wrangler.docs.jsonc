@@ -2,6 +2,7 @@
 {
 	"name": "b4ai-docs",
 	"compatibility_date": "2026-12-16",
+	"routes": [{ "pattern": "docs.b4ai.xyz", "custom_domain": true }],
 	"assets": {
 		"directory": "./dist-docs",
 		"not_found_handling": "404-page"

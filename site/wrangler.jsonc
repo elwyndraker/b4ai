@@ -2,6 +2,7 @@
 {
 	"name": "b4ai",
 	"compatibility_date": "2026-12-16",
+	"routes": [{ "pattern": "b4ai.xyz", "custom_domain": true }],
 	"assets": {
 		"directory": "./dist",
 		"not_found_handling": "404-page"

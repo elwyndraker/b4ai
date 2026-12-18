@@ -40,8 +40,9 @@ If a build ever links to a stylesheet that doesn't exist, delete `dist/`, `dist-
 
 - **Company details:** search for `TODO(company)` and fill in the `[bracketed]` placeholders in the legal pages.
 - **Legal:** a lawyer reviews the three legal pages (especially the crypto section of the terms). Then set `draft: false`.
-- **Hosting:** Cloudflare, as two Workers that only serve static files: `b4ai` (dist/, b4ai.xyz and www; config
-  `wrangler.jsonc`) and `b4ai-docs` (dist-docs/, docs.b4ai.xyz; config `wrangler.docs.jsonc`). Deploy both with
-  `npm run deploy` after `npx wrangler login`. Keep Cloudflare Web Analytics and Bot Fight Mode off: the privacy policy
+- **Hosting:** Cloudflare Workers that only serve static files: `b4ai` (dist/ at b4ai.xyz, config `wrangler.jsonc`)
+  and `b4ai-docs` (dist-docs/ at docs.b4ai.xyz, config `wrangler.docs.jsonc`), plus `b4ai-www`, which redirects
+  www.b4ai.xyz to b4ai.xyz (`wrangler.www.jsonc`, `www-redirect.js`; it rarely needs redeploying: `npm run deploy:www`).
+  Deploy the site and docs with `npm run deploy` after `npx wrangler login`. Keep Cloudflare Web Analytics and Bot Fight Mode off: the privacy policy
   promises no cookies and no analytics.
 - **Security email:** must exist before the security page goes live.

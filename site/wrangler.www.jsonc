@@ -1,0 +1,8 @@
+// www.b4ai.xyz: a permanent redirect to b4ai.xyz. Deploy: npm run deploy:www
+{
+	"name": "b4ai-www",
+	"main": "./www-redirect.js",
+	"compatibility_date": "2026-12-16",
+	"workers_dev": false,
+	"routes": [{ "pattern": "www.b4ai.xyz", "custom_domain": true }]
+}
