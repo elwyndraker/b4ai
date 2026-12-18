@@ -13,6 +13,8 @@ b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x
 pip install b4ai       # Python 3.9+: the b4ai program and the Python SDK
 ```
 
+If pip refuses with `externally-managed-environment` (Fedora, Ubuntu 23.04+, Debian 12+ and some macOS Pythons), install it as a tool instead: `pipx install b4ai` or `uv tool install b4ai`.
+
 Ready-made downloads for each system are also on the [releases page](https://github.com/elwyndraker/b4ai/releases/latest): unpack with `gunzip`, make it executable and put it on your `PATH`. The npm package for Node.js is coming soon.
 
 To build it yourself instead, install [Rust](https://rustup.rs) and run:

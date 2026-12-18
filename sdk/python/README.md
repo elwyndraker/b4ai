@@ -10,6 +10,8 @@ b4ai setup                     # gets a browser, connects your AI apps
 pip install "b4ai[examples]"   # optional: the Anthropic SDK, for the example agents
 ```
 
+If pip refuses with `externally-managed-environment` (Fedora, Ubuntu 23.04+, Debian 12+ and some macOS Pythons), install it as a tool instead: `pipx install b4ai` or `uv tool install b4ai`. To use the SDK in your own project, install it in that project's virtual environment as usual.
+
 You need Python 3.9 or newer. The SDK has no dependencies. It uses the `b4ai` program installed with it (or `$B4AI_BIN`, or `b4ai` on your PATH).
 
 Website: https://b4ai.xyz · Docs: https://docs.b4ai.xyz/python/ · Source: https://github.com/elwyndraker/b4ai
