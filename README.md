@@ -53,7 +53,7 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
 - Embedded frames from other sites (payment forms, sign-in widgets) appear inside the snapshot; popups become tabs.
 
 **Acting**
-- Navigate, click, type, choose from dropdowns, upload files, press keys, scroll, go back and forward, take screenshots.
+- Navigate, click, type, choose from dropdowns, upload files, press keys, scroll, go back and forward, take screenshots (at phone, tablet or desktop size, or the whole page).
 
 **Privacy and safety**
 - **Approval before sensitive actions:** paying, sending, deleting, logging in, typing passwords and uploading are

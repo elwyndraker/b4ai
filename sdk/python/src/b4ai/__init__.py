@@ -25,7 +25,7 @@ import threading
 from typing import Any, Callable, Iterable, Optional
 
 __all__ = ["Browser", "BrowserError", "Approval", "find_binary"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 PROTOCOL_VERSION = "2025-06-18"
 
@@ -233,13 +233,37 @@ class Browser:
             args["index"] = index
         return self.call("browser_tab", args)
 
-    def screenshot(self) -> bytes:
-        """A JPEG of the viewport."""
-        result = self._call_raw("browser_screenshot", {})
-        for block in result.get("content", []):
-            if block.get("type") == "image":
-                return base64.b64decode(block["data"])
-        raise BrowserError("no image in the reply")
+    def screenshot(self, device: Optional[str] = None, width: Optional[int] = None) -> bytes:
+        """A JPEG of the visible part of the page.
+
+        device: "phone" (390x844), "tablet" (768x1024) or "desktop" (1280x900);
+        or width: any width from 320 to 3840 pixels. The page goes back to its
+        normal size afterwards. Screenshots cost far more tokens than
+        snapshots if you send them to a model: use them for visual checks.
+        """
+        return self._screenshots(device, width, False, None)[0]
+
+    def full_page_screenshots(
+        self, device: Optional[str] = None, width: Optional[int] = None, max_screens: int = 4
+    ) -> list:
+        """The whole page, top to bottom, as screen-sized JPEGs (at most
+        max_screens, up to 10). Same device and width as screenshot()."""
+        return self._screenshots(device, width, True, max_screens)
+
+    def _screenshots(self, device: Optional[str], width: Optional[int], full_page: bool, max_screens: Optional[int]) -> list:
+        args: dict = {}
+        if device:
+            args["device"] = device
+        if width:
+            args["width"] = width
+        if full_page:
+            args["full_page"] = True
+            args["max_screens"] = max_screens
+        result = self._call_raw("browser_screenshot", args)
+        images = [base64.b64decode(b["data"]) for b in result.get("content", []) if b.get("type") == "image"]
+        if not images:
+            raise BrowserError("no image in the reply")
+        return images
 
     # Testing web apps -------------------------------------------------------
 

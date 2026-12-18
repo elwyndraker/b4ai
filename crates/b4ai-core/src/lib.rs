@@ -253,6 +253,90 @@ pub trait Backend {
     /// Describe what `action` would touch, without doing it.
     async fn inspect(&mut self, action: &Action) -> Result<ActionFacts>;
     async fn snapshot(&mut self, mode: Mode, max_chars: usize) -> Result<Snapshot>;
-    /// JPEG screenshot of the viewport. A fallback for visual checks only.
-    async fn screenshot(&mut self) -> Result<Vec<u8>>;
+    /// JPEG screenshots, for visual checks only: the viewport, or the whole
+    /// page as several viewport-sized pictures, at an optional screen size.
+    async fn screenshot(&mut self, opts: &ShotOptions) -> Result<Screenshots>;
+}
+
+/// A screen size to look at a page with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    pub width: u32,
+    pub height: u32,
+    /// Phone or tablet: honours `<meta name="viewport">` like a mobile browser.
+    pub mobile: bool,
+}
+
+impl Screen {
+    pub const PHONE: Screen = Screen { width: 390, height: 844, mobile: true };
+    pub const TABLET: Screen = Screen { width: 768, height: 1024, mobile: true };
+    pub const DESKTOP: Screen = Screen { width: 1280, height: 900, mobile: false };
+
+    /// `phone`, `tablet` or `desktop`.
+    pub fn named(name: &str) -> Option<Screen> {
+        match name.to_ascii_lowercase().as_str() {
+            "phone" | "mobile" => Some(Self::PHONE),
+            "tablet" => Some(Self::TABLET),
+            "desktop" => Some(Self::DESKTOP),
+            _ => None,
+        }
+    }
+
+    /// "phone 390x844", or "1024x900" for a custom size.
+    pub fn label(&self) -> String {
+        let name = match *self {
+            Self::PHONE => "phone ",
+            Self::TABLET => "tablet ",
+            Self::DESKTOP => "desktop ",
+            _ => "",
+        };
+        format!("{name}{}x{}", self.width, self.height)
+    }
+
+    /// A custom width (320 to 3840 pixels), with a height and mobile mode to match.
+    pub fn width(width: u32) -> Result<Screen> {
+        if !(320..=3840).contains(&width) {
+            anyhow::bail!("width must be between 320 and 3840 pixels, not {width}");
+        }
+        let base = if width < 600 {
+            Self::PHONE
+        } else if width < 1024 {
+            Self::TABLET
+        } else {
+            Self::DESKTOP
+        };
+        Ok(Screen { width, ..base })
+    }
+}
+
+/// What `Backend::screenshot` takes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ShotOptions {
+    /// Look at the page at this size, then go back to the normal size. `None`: as it is.
+    pub screen: Option<Screen>,
+    /// The whole page, top to bottom, as up to `max_screens` viewport-sized pictures.
+    pub full_page: bool,
+    /// Most pictures for a full page (1 to 10; 0 means the default, 4).
+    pub max_screens: u32,
+}
+
+impl ShotOptions {
+    pub const DEFAULT_SCREENS: u32 = 4;
+    pub const MAX_SCREENS: u32 = 10;
+
+    pub fn screens(&self) -> u32 {
+        match self.max_screens {
+            0 => Self::DEFAULT_SCREENS,
+            n => n.min(Self::MAX_SCREENS),
+        }
+    }
+}
+
+/// The pictures from `Backend::screenshot`, and a line saying what they show.
+#[derive(Debug, Clone)]
+pub struct Screenshots {
+    /// JPEG images, top to bottom.
+    pub images: Vec<Vec<u8>>,
+    /// E.g. "phone 390x844: screens 1-4 of 7 (the page is 5,880 px tall)".
+    pub note: String,
 }

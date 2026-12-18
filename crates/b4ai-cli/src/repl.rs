@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use b4ai_core::{Action, Backend, Mode};
+use b4ai_core::{Action, Backend, Mode, Screen, Screenshots, ShotOptions};
 use b4ai_guard::TerminalApprover;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -24,7 +24,8 @@ commands:
   tab <n>               switch to tab n
   closetab [n]          close tab n (default: this one)
   snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
-  shot [file.jpg]       save a screenshot
+  shot [phone|tablet|desktop|WIDTH] [full] [file.jpg]
+                        save a screenshot (full: the whole page)
   quit";
 
 pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
@@ -56,13 +57,13 @@ pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
                 Ok(m) => s.observe(m).await,
                 Err(e) => Err(e),
             },
-            "shot" => {
-                let file = if rest.is_empty() { "screenshot.jpg" } else { rest };
-                match s.session.backend.screenshot().await {
-                    Ok(bytes) => std::fs::write(file, bytes).map(|_| format!("saved {file}")).map_err(Into::into),
+            "shot" => match shot_args(rest) {
+                Ok((opts, file)) => match s.session.backend.screenshot(&opts).await {
+                    Ok(shots) => save_shots(&file, &shots),
                     Err(e) => Err(e),
-                }
-            }
+                },
+                Err(e) => Err(e),
+            },
             _ => match parse_action(cmd, rest) {
                 Ok(a) => s.act(a).await,
                 Err(e) => Err(e),
@@ -147,13 +148,56 @@ fn split_paths(text: &str) -> Vec<String> {
     out
 }
 
+/// `shot [phone|tablet|desktop|WIDTH] [full] [file.jpg]`.
+fn shot_args(rest: &str) -> Result<(ShotOptions, String)> {
+    let mut opts = ShotOptions::default();
+    let mut file = "screenshot.jpg".to_string();
+    for word in rest.split_whitespace() {
+        if word == "full" {
+            opts.full_page = true;
+        } else if let Some(screen) = Screen::named(word) {
+            opts.screen = Some(screen);
+        } else if let Ok(width) = word.parse::<u32>() {
+            opts.screen = Some(Screen::width(width)?);
+        } else {
+            file = word.to_string();
+        }
+    }
+    Ok((opts, file))
+}
+
+/// Saves `file`, or `file`, `file-2`... for a full page.
+fn save_shots(file: &str, shots: &Screenshots) -> Result<String> {
+    let (stem, ext) = file.rsplit_once('.').unwrap_or((file, "jpg"));
+    let mut saved = Vec::new();
+    for (i, jpeg) in shots.images.iter().enumerate() {
+        let name = if i == 0 { format!("{stem}.{ext}") } else { format!("{stem}-{}.{ext}", i + 1) };
+        std::fs::write(&name, jpeg)?;
+        saved.push(name);
+    }
+    Ok(format!("{}\nsaved {}", shots.note, saved.join(", ")))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn paths_with_spaces_in_quotes() {
         assert_eq!(
             super::split_paths(r#"a.pdf  "/tmp/my file.pdf" '~/b c.png'"#),
             ["a.pdf", "/tmp/my file.pdf", "~/b c.png"]
         );
+    }
+
+    #[test]
+    fn shot_command() {
+        let (o, f) = shot_args("").unwrap();
+        assert!(o.screen.is_none() && !o.full_page && f == "screenshot.jpg");
+        let (o, f) = shot_args("tablet full home.jpg").unwrap();
+        assert!(o.screen == Some(Screen::TABLET) && o.full_page && f == "home.jpg");
+        let (o, _) = shot_args("500").unwrap();
+        assert_eq!(o.screen.map(|s| (s.width, s.mobile)), Some((500, true)));
+        assert!(shot_args("10").is_err());
     }
 }

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use b4ai_blocklist::Blocker;
 use b4ai_cdp::LaunchOptions;
 use b4ai_chromium::{ChromiumBackend, Config};
-use b4ai_core::{Action, Mode, Session};
+use b4ai_core::{Action, Backend, Mode, Screen, Session, ShotOptions};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -604,4 +604,73 @@ async fn upload_asks_and_refuses_secrets() {
     assert_eq!(human.0.lock().unwrap().len(), asked);
     s.session.backend.close().await;
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Width and height of a JPEG, from its start-of-frame marker.
+fn jpeg_size(jpeg: &[u8]) -> (u32, u32) {
+    assert_eq!(&jpeg[..2], [0xFF, 0xD8], "not a JPEG");
+    let mut i = 2;
+    while i + 9 < jpeg.len() {
+        let (marker, len) = (jpeg[i + 1], u16::from_be_bytes([jpeg[i + 2], jpeg[i + 3]]) as usize);
+        if (0xC0..=0xC2).contains(&marker) {
+            let h = u16::from_be_bytes([jpeg[i + 5], jpeg[i + 6]]) as u32;
+            let w = u16::from_be_bytes([jpeg[i + 7], jpeg[i + 8]]) as u32;
+            return (w, h);
+        }
+        i += 2 + len;
+    }
+    panic!("no size in the JPEG");
+}
+
+/// Screenshots at other screen sizes and of the whole page come back as
+/// screen-sized pictures, and the page is left as it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn screenshots_at_screen_sizes_and_full_page() {
+    let port = serve_fixtures().await;
+    let Some(mut s) = browser(plain(), None).await else { return };
+    s.act(Action::Navigate { url: format!("http://127.0.0.1:{port}/tall.html") }).await.unwrap();
+    s.backend.eval("window.scrollTo(0, 100)").await.unwrap();
+    let before = s.backend.eval("[innerWidth, innerHeight, scrollY]").await.unwrap();
+
+    let shot = s.backend.screenshot(&ShotOptions::default()).await.unwrap();
+    assert_eq!(shot.images.len(), 1);
+    assert!(shot.note.contains("visible part"), "{}", shot.note);
+
+    let phone = ShotOptions { screen: Some(Screen::PHONE), ..Default::default() };
+    let shot = s.backend.screenshot(&phone).await.unwrap();
+    assert_eq!(jpeg_size(&shot.images[0]), (390, 844));
+    assert!(shot.note.starts_with("phone 390x844"), "{}", shot.note);
+
+    // 3,016 px tall: 4 phone screens, or 2 of them when asked for at most 2.
+    let full = ShotOptions { screen: Some(Screen::PHONE), full_page: true, max_screens: 0 };
+    let shot = s.backend.screenshot(&full).await.unwrap();
+    assert_eq!(shot.images.len(), 4, "{}", shot.note);
+    assert!(shot.images.iter().all(|i| jpeg_size(i) == (390, 844)));
+    assert!(shot.note.contains("whole page in 4 screen(s)"), "{}", shot.note);
+    let shot = s.backend.screenshot(&ShotOptions { max_screens: 2, ..full }).await.unwrap();
+    assert_eq!(shot.images.len(), 2);
+    assert!(shot.note.contains("screens 1-2 of 4"), "{}", shot.note);
+
+    let shot = s
+        .backend
+        .screenshot(&ShotOptions { screen: Some(Screen::width(1440).unwrap()), ..Default::default() })
+        .await
+        .unwrap();
+    assert_eq!(jpeg_size(&shot.images[0]).0, 1440);
+
+    // Wider than a phone: scroll by what is on screen (844 px), not by the
+    // bigger layout, so no part of the page is skipped; and say it's too wide.
+    s.act(Action::Navigate { url: format!("http://127.0.0.1:{port}/wide.html") }).await.unwrap();
+    let shot = s.backend.screenshot(&full).await.unwrap();
+    assert_eq!(shot.images.len(), 4, "{}", shot.note);
+    assert!(shot.note.contains("546 px wide, wider than the screen"), "{}", shot.note);
+    s.act(Action::Navigate { url: format!("http://127.0.0.1:{port}/tall.html") }).await.unwrap();
+    s.backend.eval("window.scrollTo(0, 100)").await.unwrap();
+
+    // Back to the normal size and scroll position.
+    let after = s.backend.eval("[innerWidth, innerHeight, scrollY]").await.unwrap();
+    assert_eq!(before, after);
+    let page = s.observe(Mode::Read).await.unwrap();
+    assert!(page.contains("Wide layout"), "{page}");
+    s.backend.close().await;
 }

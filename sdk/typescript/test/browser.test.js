@@ -63,6 +63,9 @@ test("browse and act", { skip }, async () => {
     const jpeg = await b.screenshot();
     assert.equal(jpeg[0], 0xff);
     assert.equal(jpeg[1], 0xd8);
+    assert.equal((await b.screenshot({ device: "phone" }))[0], 0xff);
+    const pages = await b.fullPageScreenshots({ width: 500, maxScreens: 2 });
+    assert.ok(pages.length >= 1 && pages.length <= 2 && pages.every((p) => p[0] === 0xff));
     await assert.rejects(b.click(999), (e) => e instanceof BrowserError && /no longer on the page/.test(e.message));
   } finally {
     await b.close();

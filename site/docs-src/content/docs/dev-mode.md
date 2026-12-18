@@ -11,7 +11,7 @@ Each snapshot then ends with a short notice, such as *the page reported 1 consol
 |---|---|---|---|
 | `browser_console` | `console("error")` | `console("error")` | Console messages and uncaught errors, with file and line |
 | `browser_requests` | `failed_requests()` | `failedRequests()` | HTTP 4xx/5xx responses and network failures |
-| `browser_screenshot` | `screenshot()` | `screenshot()` | A JPEG of the viewport |
+| `browser_screenshot` | `screenshot()`, `full_page_screenshots()` | `screenshot()`, `fullPageScreenshots()` | JPEGs of the page, at phone, tablet, desktop or any width, or the whole page top to bottom |
 
 The level can be `error`, `warning` or `all`.
 

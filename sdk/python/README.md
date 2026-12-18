@@ -35,7 +35,8 @@ with Browser() as browser:
 | `upload(id, paths)` | Choose local files in an upload field. Asks you first; key and password files are always refused |
 | `click(id)`, `type(id, text, submit=False)`, `select(id, value)`, `press(key)` | Act on element `[id]`; returns what changed |
 | `scroll(direction)`, `back()`, `switch_tab(i)`, `close_tab(i)` | Move around |
-| `screenshot()` | A JPEG of the viewport, as bytes |
+| `screenshot(device=None, width=None)` | A JPEG of what is on screen, as bytes. `device`: `"phone"`, `"tablet"` or `"desktop"`; or any `width` in pixels |
+| `full_page_screenshots(device=None, width=None, max_screens=4)` | The whole page, top to bottom, as a list of screen-sized JPEGs |
 | `console(level)`, `failed_requests()` | For testing your own app: console errors and failed requests (see below) |
 
 Options: `Browser(approve=..., allow_domains=[...], block_domains=[...], profile="dir", args=["--no-block"], timeout=120)`.

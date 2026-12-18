@@ -3,8 +3,20 @@ layout: ../layouts/Prose.astro
 title: Changelog
 label: changelog
 description: What changed in b4AI, newest first.
-lede: What changed, newest first. b4AI has not had its first public release yet.
+lede: What changed, newest first.
 ---
+
+## 2026-12-18: 0.1.1, screenshots at any screen size
+
+- **See a page the way a phone, tablet or desktop shows it.** `browser_screenshot` takes a `device` (`phone`, `tablet`, `desktop`) or any `width`, then puts the page back to its normal size.
+- **Full-page screenshots**: `full_page` returns the whole page, top to bottom, as several screen-sized pictures (4 at most by default, up to 10), so each one stays sharp enough to read. Pages that load images as you scroll get them loaded first.
+- If a page is wider than the screen (a common phone bug), the screenshot says so.
+- Text snapshots are still how agents read pages and act. Screenshots are for checking how something looks.
+- In the SDKs: `screenshot(device=..., width=...)` and `full_page_screenshots()` (Python), `screenshot({ device, width })` and `fullPageScreenshots()` (TypeScript).
+
+## 2026-12-18: 0.1.0, first release
+
+- b4AI is out: `pip install b4ai` on Linux, macOS and Windows, or download the program from GitHub.
 
 ## 2026-12-16: New name, b4AI
 

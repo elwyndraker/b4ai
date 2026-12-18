@@ -44,7 +44,7 @@ If your app can ask you questions itself (MCP "elicitation"), the approval quest
 | `browser_scroll` | Scroll `direction`: `down`, `up`, `top` or `bottom` |
 | `browser_back` | Go back to the previous page |
 | `browser_tab` | `action`: `switch` or `close`, with the tab's `index` |
-| `browser_screenshot` | A picture of the viewport. Costs far more tokens than a snapshot |
+| `browser_screenshot` | Pictures of the page, for visual checks. Optional `device` (`phone`, `tablet`, `desktop`) or `width` (320 to 3840) to see it at another screen size; `full_page` for the whole page as several screen-sized pictures, top to bottom (`max_screens`, default 4, up to 10). Each picture costs far more tokens than a snapshot |
 | `browser_console` | Console messages and errors on the current page (see [testing your web app](/dev-mode/)) |
 | `browser_requests` | Failed requests on the current page |
 | `wallet_info` | Wallet addresses, balances and spending limits |

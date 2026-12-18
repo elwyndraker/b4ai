@@ -79,6 +79,12 @@ export interface Tool {
   inputSchema: Record<string, unknown>;
 }
 
+/** A screen size for screenshots: a named device, or a width in pixels. */
+export interface ScreenOptions {
+  device?: "phone" | "tablet" | "desktop";
+  width?: number;
+}
+
 export interface LaunchOptions {
   /**
    * Called before payments, sending, deleting, logging in and other sensitive
@@ -267,12 +273,31 @@ export class Browser {
   closeTab(index?: number): Promise<string> {
     return this.call("browser_tab", index === undefined ? { action: "close" } : { action: "close", index });
   }
-  /** A JPEG of the viewport. */
-  async screenshot(): Promise<Buffer> {
-    const result = await this.callRaw("browser_screenshot", {});
-    const image = (result.content ?? []).find((b: Json) => b.type === "image");
-    if (!image) throw new BrowserError("no image in the reply");
-    return Buffer.from(image.data, "base64");
+  /**
+   * A JPEG of the visible part of the page. `device` ("phone" 390x844,
+   * "tablet" 768x1024, "desktop" 1280x900) or `width` (320 to 3840 pixels)
+   * shows it at another screen size, then goes back. Screenshots cost far
+   * more tokens than snapshots if you send them to a model: use them for visual checks.
+   */
+  async screenshot(opts: ScreenOptions = {}): Promise<Buffer> {
+    return (await this.screenshots(opts, false))[0];
+  }
+  /** The whole page, top to bottom, as screen-sized JPEGs (at most `maxScreens`, default 4, up to 10). */
+  fullPageScreenshots(opts: ScreenOptions & { maxScreens?: number } = {}): Promise<Buffer[]> {
+    return this.screenshots(opts, true);
+  }
+  private async screenshots(opts: ScreenOptions & { maxScreens?: number }, fullPage: boolean): Promise<Buffer[]> {
+    const args: Json = {};
+    if (opts.device) args.device = opts.device;
+    if (opts.width) args.width = opts.width;
+    if (fullPage) {
+      args.full_page = true;
+      args.max_screens = opts.maxScreens ?? 4;
+    }
+    const result = await this.callRaw("browser_screenshot", args);
+    const images = (result.content ?? []).filter((b: Json) => b.type === "image");
+    if (images.length === 0) throw new BrowserError("no image in the reply");
+    return images.map((b: Json) => Buffer.from(b.data, "base64"));
   }
 
   // Testing web apps ---------------------------------------------------------

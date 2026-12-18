@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tall page</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  section { height: 750px; border-bottom: 4px solid #333; }
+  section:nth-child(odd) { background: #f4ead5; }
+  .wide { display: block; } .narrow { display: none; }
+  @media (max-width: 600px) { .wide { display: none; } .narrow { display: block; } }
+</style></head>
+<body>
+  <!-- 4 x 754 px = 3016 px tall -->
+  <section><h1>Top</h1><p class="wide">Wide layout</p><p class="narrow">Narrow layout</p></section>
+  <section><h2>Second</h2></section>
+  <section><h2>Third</h2></section>
+  <section><h2>Bottom</h2></section>
+</body></html>

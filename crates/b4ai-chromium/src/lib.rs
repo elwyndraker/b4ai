@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail};
 use b4ai_blocklist::Blocker;
 use b4ai_cdp::{Browser, Connection, LaunchOptions};
-use b4ai_core::{Action, ActionFacts, Backend, Mode, ScrollDir, Snapshot, WalletProvider, normalize_url};
+use b4ai_core::{
+    Action, ActionFacts, Backend, Mode, Screenshots, ScrollDir, ShotOptions, Snapshot, WalletProvider, normalize_url,
+};
 use b4ai_guard::DomainRules;
 use base64::Engine as _;
 use serde::Deserialize;
@@ -964,10 +966,82 @@ impl Backend for ChromiumBackend {
         })
     }
 
-    async fn screenshot(&mut self) -> Result<Vec<u8>> {
+    async fn screenshot(&mut self, opts: &ShotOptions) -> Result<Screenshots> {
+        if let Some(s) = opts.screen {
+            self.cdp(
+                "Emulation.setDeviceMetricsOverride",
+                json!({ "width": s.width, "height": s.height, "deviceScaleFactor": 1, "mobile": s.mobile }),
+            )
+            .await?;
+        }
+        let result = self.capture(opts).await;
+        if opts.screen.is_some() {
+            // Back to the normal size even when the capture failed.
+            let _ = self.cdp("Emulation.clearDeviceMetricsOverride", json!({})).await;
+        }
+        result
+    }
+}
+
+/// Resolves once the page has drawn twice and lazy content had a moment to load.
+const SETTLE: &str = "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))))";
+
+impl ChromiumBackend {
+    /// One JPEG of what is on screen now.
+    async fn shot(&self) -> Result<Vec<u8>> {
         let r = self.cdp("Page.captureScreenshot", json!({ "format": "jpeg", "quality": 70 })).await?;
         let data = r["data"].as_str().context("no screenshot data")?;
         Ok(base64::engine::general_purpose::STANDARD.decode(data)?)
+    }
+
+    /// The pictures for `screenshot`, at whatever size the page has now. A full
+    /// page is scrolled through one screen at a time (so lazy images load and
+    /// each picture stays readable), then put back where it was.
+    async fn capture(&self, opts: &ShotOptions) -> Result<Screenshots> {
+        self.eval(SETTLE).await?;
+        let m = self
+            .eval(
+                // What is on screen (the visual viewport), which on a page wider than a phone
+                // is smaller than the layout (innerWidth x innerHeight).
+                "(() => { const e = document.scrollingElement || document.documentElement; \
+                 const v = window.visualViewport; \
+                 return [v ? v.width : innerWidth, v ? v.height : innerHeight, e.scrollHeight, scrollX, scrollY, \
+                 e.scrollWidth, innerWidth]; })()",
+            )
+            .await?;
+        let num = |i: usize| m[i].as_f64().unwrap_or(0.0).max(0.0);
+        let (width, height, page, x, y) = (num(0) as u32, num(1).max(1.0) as u32, num(2) as u32, num(3), num(4));
+        let mut size = opts.screen.map(|s| s.label()).unwrap_or_else(|| format!("{width}x{height}"));
+        let (page_width, layout_width) = (num(5) as u32, num(6) as u32);
+        if page_width.max(layout_width) > width + 1 {
+            size.push_str(&format!(
+                " (note: the page is {} px wide, wider than the screen, so part of it is off to the side)",
+                page_width.max(layout_width)
+            ));
+        }
+        if !opts.full_page {
+            return Ok(Screenshots {
+                images: vec![self.shot().await?],
+                note: format!("{size}: the visible part of the page"),
+            });
+        }
+        let total = page.div_ceil(height).max(1);
+        let count = total.min(opts.screens());
+        let mut images = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            self.eval(&format!("(window.scrollTo(0, {}), {SETTLE})", i * height)).await?;
+            images.push(self.shot().await?);
+        }
+        let _ = self.eval(&format!("window.scrollTo({x}, {y})")).await;
+        let note = if count == total {
+            format!("{size}: the whole page in {count} screen(s), top to bottom")
+        } else {
+            format!(
+                "{size}: screens 1-{count} of {total}, top to bottom (the page is {page} px tall). \
+                 Ask for more screens, or scroll and take another screenshot, to see the rest."
+            )
+        };
+        Ok(Screenshots { images, note })
     }
 }
 

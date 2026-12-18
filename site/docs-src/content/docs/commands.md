@@ -57,7 +57,9 @@ tab <n>               switch to tab n
 closetab [n]          close tab n (default: this one)
 upload <n> <file>...  choose files in an upload field (asks first; quote paths with spaces: "my file.pdf")
 snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
-shot [file.jpg]       save a screenshot
+shot [phone|tablet|desktop|WIDTH] [full] [file.jpg]
+                      save a screenshot; full: the whole page as
+                      file.jpg, file-2.jpg... (e.g. shot phone full home.jpg)
 quit
 ```
 

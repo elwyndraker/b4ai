@@ -83,6 +83,9 @@ class BrowserTest(unittest.TestCase):
             self.assertIn("## Checkout", act)
             self.assertNotIn("Welcome to the shop", act)
             self.assertTrue(b.screenshot().startswith(b"\xff\xd8"), "a JPEG")
+            self.assertTrue(b.screenshot(device="phone").startswith(b"\xff\xd8"))
+            pages = b.full_page_screenshots(width=500, max_screens=2)
+            self.assertTrue(1 <= len(pages) <= 2 and all(p.startswith(b"\xff\xd8") for p in pages))
             with self.assertRaises(BrowserError) as e:
                 b.click(999)
             self.assertIn("no longer on the page", str(e.exception))

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
 use b4ai_chromium::ChromiumBackend;
-use b4ai_core::{Action, Backend, Mode};
+use b4ai_core::{Action, Backend, Mode, Screen, ShotOptions};
 use b4ai_guard::approve::BoxFuture;
 use b4ai_guard::{ApprovalRequest, Approver, Decision, Guarded};
 use b4ai_wallet::AgentWallet;
@@ -237,9 +237,14 @@ impl Server {
                 return Ok(vec![text(wrap_page(&s.guard.filter(&report)))]);
             }
             "browser_screenshot" => {
-                let jpeg = self.session().await?.session.backend.screenshot().await?;
-                let data = base64::engine::general_purpose::STANDARD.encode(jpeg);
-                return Ok(vec![json!({ "type": "image", "data": data, "mimeType": "image/jpeg" })]);
+                let opts = shot_options(args)?;
+                let shots = self.session().await?.session.backend.screenshot(&opts).await?;
+                let mut out = vec![text(shots.note)];
+                for jpeg in shots.images {
+                    let data = base64::engine::general_purpose::STANDARD.encode(jpeg);
+                    out.push(json!({ "type": "image", "data": data, "mimeType": "image/jpeg" }));
+                }
+                return Ok(out);
             }
             "wallet_info" | "wallet_send" | "wallet_fetch" => {
                 let w = self.wallet()?.context("the user has not set up a wallet for the agent (`b4ai wallet new`)")?;
@@ -370,13 +375,33 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": { "network": { "type": "string", "description": "base, ethereum or solana (mainnets: real money)" }, "to": { "type": "string" }, "amount": { "type": "string", "description": "e.g. 0.5" }, "token": { "type": "string", "description": "USDC, or empty for the network's coin" } }, "required": ["network", "to", "amount"] } },
         { "name": "wallet_fetch", "description": "Fetch a URL (an API); if it asks for payment with x402, pay in USDC within the user's limits (small amounts automatically, larger ones with the user's approval).",
           "inputSchema": { "type": "object", "properties": { "url": { "type": "string" }, "method": { "type": "string" }, "body": { "type": "string", "description": "JSON body for POST" }, "max_usd": { "type": "number", "description": "never pay more than this" } }, "required": ["url"] } },
-        { "name": "browser_screenshot", "description": "Screenshot of the viewport. Costs far more tokens than a snapshot; use only to check how something looks.",
-          "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "browser_screenshot", "description": "Screenshot, to check how something looks (layout, spacing, images, how it fits a phone screen). Each picture costs far more tokens than a snapshot, so use snapshots to read pages and act, and screenshots only for visual checks. By default: the visible part of the page, at the current size. `device` or `width` shows the page at another screen size (then goes back). `full_page` returns the whole page as several screen-sized pictures, top to bottom (each one costs as much as a screenshot).",
+          "inputSchema": { "type": "object", "properties": {
+            "device": { "type": "string", "enum": ["phone", "tablet", "desktop"], "description": "screen size: phone 390x844, tablet 768x1024, desktop 1280x900" },
+            "width": { "type": "integer", "minimum": 320, "maximum": 3840, "description": "a custom screen width in pixels, instead of device" },
+            "full_page": { "type": "boolean", "description": "the whole page, top to bottom, not just the visible part (default false)" },
+            "max_screens": { "type": "integer", "minimum": 1, "maximum": 10, "description": "with full_page: the most pictures to return (default 4)" } } } },
         { "name": "browser_console", "description": "For testing web apps: console messages and uncaught errors on the current page since it was opened. Collected on local addresses (localhost, 127.0.0.1, private networks), or everywhere when b4AI runs with --dev.",
           "inputSchema": { "type": "object", "properties": { "level": { "type": "string", "enum": ["error", "warning", "all"], "description": "least severe level to include (default all)" } } } },
         { "name": "browser_requests", "description": "For testing web apps: requests on the current page that failed (HTTP 4xx/5xx or network errors) since it was opened, and how many b4AI blocked.",
           "inputSchema": { "type": "object", "properties": {} } }
     ])
+}
+
+/// The options of `browser_screenshot`.
+fn shot_options(args: &Value) -> Result<ShotOptions> {
+    let screen = match (args["width"].as_u64(), args["device"].as_str()) {
+        (Some(w), _) => Some(Screen::width(u32::try_from(w).unwrap_or(u32::MAX))?),
+        (None, Some(name)) => Some(
+            Screen::named(name).with_context(|| format!("unknown device '{name}' (use phone, tablet or desktop)"))?,
+        ),
+        (None, None) => None,
+    };
+    Ok(ShotOptions {
+        screen,
+        full_page: args["full_page"].as_bool().unwrap_or(false),
+        max_screens: args["max_screens"].as_u64().map_or(0, |n| n.clamp(1, ShotOptions::MAX_SCREENS as u64) as u32),
+    })
 }
 
 #[cfg(test)]
@@ -395,5 +420,18 @@ mod tests {
         assert_eq!(id_arg(&json!({ "id": 7 })).unwrap(), 7);
         assert_eq!(id_arg(&json!({ "id": "[12]" })).unwrap(), 12);
         assert!(id_arg(&json!({})).is_err());
+    }
+
+    #[test]
+    fn screenshot_options() {
+        let o = shot_options(&json!({})).unwrap();
+        assert!(o.screen.is_none() && !o.full_page && o.screens() == 4);
+        let o = shot_options(&json!({ "device": "phone", "full_page": true, "max_screens": 50 })).unwrap();
+        assert_eq!(o.screen, Some(Screen::PHONE));
+        assert!(o.full_page && o.screens() == 10);
+        let o = shot_options(&json!({ "device": "phone", "width": 1440 })).unwrap();
+        assert_eq!(o.screen.map(|s| (s.width, s.mobile)), Some((1440, false)), "width wins over device");
+        assert!(shot_options(&json!({ "device": "watch" })).is_err());
+        assert!(shot_options(&json!({ "width": 100 })).is_err());
     }
 }

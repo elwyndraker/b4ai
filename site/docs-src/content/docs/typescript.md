@@ -48,7 +48,8 @@ try {
 | `upload(id, paths)` | Choose local files in an upload field. Asks you first; key and password files are always refused |
 | `click(id)`, `type(id, text, submit?)`, `select(id, value)`, `press(key)` | Act on element `[id]`; returns what changed |
 | `scroll(direction)`, `back()`, `switchTab(i)`, `closeTab(i?)` | Move around |
-| `screenshot()` | A JPEG of the viewport, as a `Buffer` |
+| `screenshot({ device?, width? })` | A JPEG of what is on screen, as a `Buffer`. `device`: `"phone"`, `"tablet"` or `"desktop"`; or any `width` in pixels |
+| `fullPageScreenshots({ device?, width?, maxScreens? })` | The whole page, top to bottom, as screen-sized JPEGs (`Buffer[]`, at most 4 by default) |
 | `console(level)`, `failedRequests()` | Console errors and failed requests, for [testing your web app](/dev-mode/) |
 
 Options: `Browser.launch({ approve, allowDomains, blockDomains, profile, args: ["--no-block"], timeoutMs })`. Calls made at the same time still run one after another.

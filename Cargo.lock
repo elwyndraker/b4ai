@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-blocklist"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adblock",
  "anyhow",
@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cdp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-chromium"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "b4ai-blocklist",
@@ -1011,7 +1011,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "b4ai-cdp",
@@ -1031,7 +1031,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "serde",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-guard"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "b4ai-core",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-wallet"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "alloy",
  "alloy-dyn-abi",

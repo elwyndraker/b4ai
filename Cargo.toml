@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/b4ai-cdp", "crates/b4ai-core", "crates/b4ai-blocklist", "crates/b4ai-guard", "crates/b4ai-wallet", "crates/b4ai-chromium", "crates/b4ai-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/elwyndraker/b4ai"
