@@ -188,8 +188,8 @@ jobs:
           Install:
 
           \`\`\`sh
-          pip install b4ai        # Python: the b4ai program and the Python SDK
-          npx b4ai setup          # Node.js: downloads the program, gets a browser, connects your AI apps
+          uv tool install b4ai     # or pipx install b4ai; step by step for each system: https://docs.b4ai.xyz
+          b4ai setup               # gets a browser and connects your AI apps
           \`\`\`
 
           The files below are the \`b4ai\` program for each system, gzip-compressed (\`gunzip b4ai-<system>.gz\`).
