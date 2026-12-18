@@ -11,10 +11,9 @@ b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x
 
 ```sh
 pip install b4ai       # Python 3.9+: the b4ai program and the Python SDK
-npm install -g b4ai    # Node.js 18+: downloads the program for your system on first use
 ```
 
-With Node.js you can also skip installing and run `npx b4ai setup` in the next step. Ready-made downloads for each system are on the [releases page](https://github.com/elwyndraker/b4ai/releases/latest).
+Ready-made downloads for each system are also on the [releases page](https://github.com/elwyndraker/b4ai/releases/latest): unpack with `gunzip`, make it executable and put it on your `PATH`. The npm package for Node.js is coming soon.
 
 To build it yourself instead, install [Rust](https://rustup.rs) and run:
 

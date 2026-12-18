@@ -5,6 +5,16 @@ description: Drive b4AI from Node.js, and build agents with Claude or other mode
 
 ## Install
 
+:::note[Coming soon to npm]
+Until the npm package is out, install the `b4ai` program with `pip install b4ai` (or from the [releases page](https://github.com/elwyndraker/b4ai/releases/latest)) and build the SDK from the repository:
+
+```sh
+git clone https://github.com/elwyndraker/b4ai
+cd b4ai/sdk/typescript && npm install && npm run build
+```
+:::
+
+
 ```sh
 npm install b4ai     # this SDK and the `b4ai` command
 npx b4ai setup       # gets a browser, connects your AI apps

@@ -85,12 +85,7 @@ b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x
 pip install b4ai
 ```
 
-**Node.js** (18 or newer): the first run downloads the `b4ai` program for your system (about 9 MB) and checks it
-against the checksums published with the package.
-
-```sh
-npm install -g b4ai      # or skip installing and run `npx b4ai setup`
-```
+**Node.js:** the npm package is coming soon. Until then, use `pip install b4ai` or the download below.
 
 **Download:** the [latest release](https://github.com/elwyndraker/b4ai/releases/latest) has the program for each
 system (`b4ai-<system>.gz`) and a `SHA256SUMS` file. Unpack it with `gunzip`, make it executable (`chmod +x`) and put
@@ -120,7 +115,7 @@ Visual Studio build tools.
 ### 2. Set it up
 
 ```sh
-b4ai setup            # or: npx b4ai setup
+b4ai setup
 ```
 
 `b4ai setup` is safe to run again. It:
@@ -147,8 +142,8 @@ b4ai repl example.com                    # browse by hand; type `help`
 ### Update or remove
 
 ```sh
-pip install --upgrade b4ai      # or: pip uninstall b4ai
-npm install -g b4ai@latest      # or: npm uninstall -g b4ai
+pip install --upgrade b4ai      # update
+pip uninstall b4ai              # remove
 ```
 
 ## Use it
@@ -171,8 +166,10 @@ See [Connect an AI app](https://docs.b4ai.xyz/mcp/).
 
 ```sh
 pip install b4ai        # Python
-npm install b4ai        # TypeScript / JavaScript
 ```
+
+The TypeScript SDK is coming to npm soon. Until then, build it from this repository
+([instructions](sdk/typescript/README.md)) and install the program with `pip install b4ai`.
 
 ```python
 from b4ai import Browser
