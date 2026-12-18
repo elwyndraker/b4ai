@@ -3,11 +3,11 @@ layout: ../layouts/Legal.astro
 title: Terms of Service
 description: The terms for using the b4AI software, this website and, later, the b4AI cloud.
 updated: '2026-12-18'
+draft: false
 ---
 
-<!-- TODO(company), TODO(legal): replace [Company], [Country] and [place] once the company is set up; have a lawyer review. -->
 
-These terms are an agreement between you and [Company] ("we", "us"), a company registered in [Country]. They cover:
+These terms are an agreement between you and b4AI ("we", "us"). They cover:
 
 - the **b4AI software**: the browser, command-line tool, MCP server and SDKs, whether you build them yourself or download them;
 - **this website** and its documentation;
@@ -54,8 +54,6 @@ The wallet features are software that runs on your computer. Specifically:
 - **Real money.** The wallet works on mainnets only, so every payment spends real money. Funding a wallet and raising its limits is your choice and your risk.
 - **Your local rules apply.** You are responsible for any licences, taxes or reporting that apply to you.
 
-[Lawyer to review: money-transmission, sanctions and consumer-protection rules in [Country] and the main markets.]
-
 ## 5. This website
 
 You may read and link to this website. Don't attack it, overload it or try to get around its security.
@@ -66,7 +64,7 @@ The hosted version is not available yet. When it is, it will come with its own t
 
 ## 7. Intellectual property
 
-The b4AI name and logo are ours. The Apache licence lets you use the code, but not the b4AI name or logo to suggest that we made or endorse your product. [Lawyer to review once the trademark position is known.] The code is covered by its licence (section 1). Content you create with b4AI belongs to you.
+The b4AI name and logo are ours. The Apache licence lets you use the code, but not the b4AI name or logo to suggest that we made or endorse your product. The code is covered by its licence (section 1). Content you create with b4AI belongs to you.
 
 ## 8. No warranty
 
@@ -74,7 +72,7 @@ The software and website are provided **"as is"**, without warranties of any kin
 
 ## 9. Limitation of liability
 
-To the fullest extent the law allows, we are not liable for indirect, incidental, special or consequential damages, or for lost profits, data, funds or digital assets, arising from your use of b4AI, including actions your agents take and transactions you or your agents approve. [Lawyer to set a liability cap and check what [Country] law allows; some liability cannot be excluded for consumers.]
+To the fullest extent the law allows, we are not liable for indirect, incidental, special or consequential damages, or for lost profits, data, funds or digital assets, arising from your use of b4AI, including actions your agents take and transactions you or your agents approve.
 
 ## 10. Changes
 
@@ -82,7 +80,7 @@ We may update these terms. We will change the date at the top and, for important
 
 ## 11. Law and disputes
 
-These terms are governed by the laws of [Country / State]. Disputes go to the courts of [place], unless the law where you live gives you other rights. [Lawyer to review.]
+These terms are governed by the laws of the country where b4AI is based, unless the law where you live gives you other rights.
 
 ## 12. Contact
 

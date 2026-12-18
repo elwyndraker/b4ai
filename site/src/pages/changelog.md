@@ -21,7 +21,7 @@ lede: What changed, newest first. b4AI has not had its first public release yet.
 
 ## 2026-12-04: Website and docs
 
-- First version of this website, the documentation, and draft legal pages.
+- First version of this website, the documentation, and the legal pages.
 
 ## 2026-12-03: SDKs and one-command setup
 

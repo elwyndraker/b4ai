@@ -3,13 +3,13 @@ layout: ../layouts/Legal.astro
 title: Privacy Policy
 description: What b4AI and this website collect. In short, almost nothing.
 updated: '2026-12-18'
+draft: false
 ---
 
-<!-- TODO(company), TODO(legal): replace [Company], [Country] and [address] once the company is set up; have a lawyer review (GDPR and other laws). -->
 
 **In short:** the b4AI software sends us nothing. This website has no trackers, no cookies and no analytics. The b4AI cloud doesn't exist yet. When it does, this policy will be updated before it opens.
 
-[Company], registered in [Country], is responsible for this policy ("we", "us").
+b4AI is responsible for this policy ("we", "us").
 
 ## 1. The b4AI software
 
@@ -49,7 +49,7 @@ b4AI gives page text to the AI app or model you connect it to. That provider's p
 
 - No analytics, no tracking pixels, no cookies, no fingerprinting.
 - Your light or dark theme choice is saved in your browser's local storage. It never leaves your device.
-- The site and the docs are served by Cloudflare. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect against attacks. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). [State how long logs are kept.]
+- The site and the docs are served by Cloudflare. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect against attacks. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 - If we ever add visitor counts, they will be cookie-free and anonymous, and this policy will say so first.
 
 ## 3. When you contact us

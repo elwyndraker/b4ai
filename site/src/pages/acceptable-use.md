@@ -3,9 +3,9 @@ layout: ../layouts/Legal.astro
 title: Acceptable Use Policy
 description: What you may not use b4AI for.
 updated: '2026-12-04'
+draft: false
 ---
 
-<!-- TODO(legal): have a lawyer review. -->
 
 b4AI gives AI agents a browser and, optionally, a wallet. Use it the way you would want others' agents to treat your own website and accounts. This policy applies to the b4AI software, this website and the future b4AI cloud. It is part of our [terms of service](/terms/).
 

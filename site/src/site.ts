@@ -1,5 +1,4 @@
 // The product's name and the details that go with it. Domain: b4ai.xyz.
-// Search the repo for "TODO(company)" for what is still to fill in (legal pages).
 export const site = {
 	name: 'b4AI',
 	tagline: 'Browser for AI',
