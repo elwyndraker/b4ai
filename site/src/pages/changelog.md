@@ -6,6 +6,15 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
+## 2026-12-18: 0.1.3, saved logins
+
+- **Your agent can log in without seeing your passwords.** Save a login once with `b4ai logins add github.com`. When the agent is on the sign-in page and calls `browser_login`, b4AI asks you, then types the username, password and one-time code itself. The agent only learns whether it worked.
+- Logins are encrypted, with the key in your system's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service), or a passphrase where there is none.
+- A saved login is only filled into the site it was saved for, over https.
+- Sign-ins over several pages (email, then password, then a code) work too. Add `--code` to save the two-step key, and b4AI makes the six-digit codes.
+- Choose which saved logins each agent may use: `[logins] allow` in the policy file, or `--use-login github.com`.
+- In the SDKs: `login()`. In `b4ai repl`: `login`. See [saved logins](https://docs.b4ai.xyz/identity/).
+
 ## 2026-12-18: 0.1.2, `b4ai setup` works again
 
 - **Fix:** `b4ai setup` stopped with "the browser started but could not show a page" even when the browser worked. Its check still looked for the old lowercase name. Run `uv tool upgrade b4ai`, then `b4ai setup`.
