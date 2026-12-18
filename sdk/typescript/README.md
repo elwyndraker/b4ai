@@ -2,20 +2,16 @@
 
 TypeScript SDK for **b4AI**, the headless browser for AI agents. Pages come back as compact text with numbered elements, and only the changes come back after each action, so agents use far fewer tokens.
 
-> Not on npm yet: build it from a copy of the repository, as below.
-
-## Install (about 5 minutes)
+## Install
 
 ```sh
-# 1. the b4ai program
-cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
-# 2. downloads a browser, connects your AI apps
-b4ai setup
-# 
-cd sdk/typescript && npm install && npm run build # 3. this SDK
+npm install b4ai     # this SDK and the `b4ai` command
+npx b4ai setup       # gets a browser, connects your AI apps
 ```
 
-Node.js 18 or newer (22.18+ to run the `.ts` examples directly). No runtime dependencies. It finds `b4ai` on your PATH, or in `$B4AI_BIN`.
+You need Node.js 18 or newer (22.18 or newer to run the `.ts` examples directly). There are no runtime dependencies. The first time it runs, the package downloads the `b4ai` program for your system (about 9 MB) from the GitHub release and checks it against the checksums published with the package. It keeps it in `~/.cache/b4ai/bin`. To use your own build instead, set `$B4AI_BIN`.
+
+Website: https://b4ai.xyz · Docs: https://docs.b4ai.xyz/typescript/ · Source: https://github.com/elwyndraker/b4ai
 
 ## Use it
 
@@ -70,7 +66,7 @@ browser.openaiTools();             // ...or in OpenAI's format
 await browser.toolResult(name, input); // run a tool call: { text, isError }, never rejects
 ```
 
-[`examples/agent.ts`](examples/agent.ts) is a complete Claude agent in about 130 lines. The other examples reuse it:
+[`examples/agent.ts`](https://github.com/elwyndraker/b4ai/blob/main/sdk/typescript/examples/agent.ts) is a complete Claude agent in about 130 lines. The other examples reuse it:
 
 | Example | Run | What it shows |
 |---|---|---|

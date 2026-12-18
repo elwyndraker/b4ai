@@ -3,22 +3,15 @@ title: Python SDK
 description: Drive b4AI from Python, and build agents with Claude or other models.
 ---
 
-:::note[Not on PyPI yet]
-Until the first release, install it from the repository.
-:::
-
 ## Install
 
 ```sh
-# the b4ai program
-cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
-# downloads a browser, connects your AI apps
-b4ai setup
-# this SDK, plus the Anthropic SDK for the examples
-pip install "b4ai[examples] @ git+https://github.com/elwyndraker/b4ai#subdirectory=sdk/python"
+pip install b4ai               # the b4ai program and this SDK
+b4ai setup                     # gets a browser, connects your AI apps
+pip install "b4ai[examples]"   # optional: the Anthropic SDK, for the example agents
 ```
 
-You need Python 3.9 or newer. The SDK itself has no dependencies. It finds `b4ai` on your `PATH`, or in `$B4AI_BIN`.
+You need Python 3.9 or newer. The SDK has no dependencies. It uses the `b4ai` program installed with it (or `$B4AI_BIN`, or `b4ai` on your `PATH`).
 
 ## Use it
 

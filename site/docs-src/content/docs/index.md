@@ -5,25 +5,22 @@ description: Install b4AI, connect it to your AI app and open your first page.
 
 b4AI is a headless browser built for AI agents. Your agent sees each page as short text with numbered elements, acts on those numbers, and gets back only what changed. A person approves anything sensitive.
 
-:::note[Before the first release]
-b4AI is not published yet, so for now you build it from source. Ready-made packages for `pip` and `npm` come with the first release.
-:::
-
 ## 1. Install
 
-b4AI is built with [Rust](https://rustup.rs). If `cargo --version` doesn't work yet, install Rust first. On Linux or macOS:
+b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x64). Pick one:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+pip install b4ai       # Python 3.9+: the b4ai program and the Python SDK
+npm install -g b4ai    # Node.js 18+: downloads the program for your system on first use
 ```
 
-On Windows, run `rustup-init.exe` from [rustup.rs](https://rustup.rs). Then open a new terminal and install b4AI:
+With Node.js you can also skip installing and run `npx b4ai setup` in the next step. Ready-made downloads for each system are on the [releases page](https://github.com/elwyndraker/b4ai/releases/latest).
+
+To build it yourself instead, install [Rust](https://rustup.rs) and run:
 
 ```sh
 cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
 ```
-
-The first build takes a few minutes. If it says it can't find a C compiler, install one: `sudo apt install build-essential` (Debian, Ubuntu), `sudo dnf install gcc` (Fedora) or `xcode-select --install` (macOS).
 
 ## 2. Set up
 

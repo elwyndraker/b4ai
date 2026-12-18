@@ -29,8 +29,8 @@ changes on this page:
 + Cart: 1 items
 ```
 
-> **Status: early.** b4AI works and is tested on Linux, but there is no packaged release yet: for now you build it
-> from source (below). Prebuilt packages for `pip` and `npm` come with the first release.
+> **Status: early (0.1).** b4AI is tested most on Linux. Ready-made builds for macOS and Windows are new: please
+> [report problems](https://github.com/elwyndraker/b4ai/issues).
 
 ## Why
 
@@ -75,41 +75,52 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
 
 ## Install
 
-b4AI is built for Linux, macOS and Windows (so far tested on Linux). You need two things: **Rust**, to build it, and a **Chromium-family browser**,
-which `b4ai setup` downloads for you if you don't have one.
+### 1. Get b4AI
 
-### 1. Install Rust (skip if `cargo --version` already works)
+b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x64). Pick one way:
 
-On Linux or macOS:
+**Python** (3.9 or newer): installs the `b4ai` program and the Python SDK.
+
+```sh
+pip install b4ai
+```
+
+**Node.js** (18 or newer): the first run downloads the `b4ai` program for your system (about 9 MB) and checks it
+against the checksums published with the package.
+
+```sh
+npm install -g b4ai      # or skip installing and run `npx b4ai setup`
+```
+
+**Download:** the [latest release](https://github.com/elwyndraker/b4ai/releases/latest) has the program for each
+system (`b4ai-<system>.gz`) and a `SHA256SUMS` file. Unpack it with `gunzip`, make it executable (`chmod +x`) and put
+it somewhere on your PATH.
+
+<details>
+<summary><b>Build from source</b> (needs Rust)</summary>
+
+Install [Rust](https://rustup.rs) if `cargo --version` doesn't work yet. On Linux or macOS:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Then open a new terminal. On Windows, download and run `rustup-init.exe` from [rustup.rs](https://rustup.rs), which
-also offers to install the C++ build tools Rust needs.
-
-Building also needs a C compiler. Most systems have one. If the build complains that it can't find one:
-
-| System | Install |
-|---|---|
-| Debian, Ubuntu | `sudo apt install build-essential` |
-| Fedora | `sudo dnf install gcc` |
-| macOS | `xcode-select --install` |
-| Windows | Visual Studio Build Tools ("Desktop development with C++"), offered by `rustup-init.exe` |
-
-### 2. Install b4AI
+On Windows, run `rustup-init.exe` from [rustup.rs](https://rustup.rs). Then open a new terminal and build b4AI:
 
 ```sh
 cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
 ```
 
-This builds the `b4ai` program and puts it on your PATH (in `~/.cargo/bin`). The first build takes a few minutes.
+The first build takes a few minutes. If it can't find a C compiler: `sudo apt install build-essential` (Debian,
+Ubuntu), `sudo dnf install gcc` (Fedora) or `xcode-select --install` (macOS). On Windows, `rustup-init.exe` offers the
+Visual Studio build tools.
 
-### 3. Set it up
+</details>
+
+### 2. Set it up
 
 ```sh
-b4ai setup
+b4ai setup            # or: npx b4ai setup
 ```
 
 `b4ai setup` is safe to run again. It:
@@ -123,7 +134,7 @@ b4ai setup
 Use `b4ai setup --dry-run` to see what it would change, or `b4ai setup cursor claude-code` to set up only those apps.
 Restart your AI apps afterwards.
 
-### 4. Try it
+### 3. Try it
 
 Ask your AI app: *"Open news.ycombinator.com and tell me the top three stories."* Or from the terminal:
 
@@ -136,8 +147,8 @@ b4ai repl example.com                    # browse by hand; type `help`
 ### Update or remove
 
 ```sh
-cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli --force   # update
-cargo uninstall b4ai-cli                                                         # remove
+pip install --upgrade b4ai      # or: pip uninstall b4ai
+npm install -g b4ai@latest      # or: npm uninstall -g b4ai
 ```
 
 ## Use it
@@ -159,7 +170,8 @@ See [Connect an AI app](https://docs.b4ai.xyz/mcp/).
 ### In your own agent (Python and TypeScript SDKs)
 
 ```sh
-pip install "b4ai @ git+https://github.com/elwyndraker/b4ai#subdirectory=sdk/python"
+pip install b4ai        # Python
+npm install b4ai        # TypeScript / JavaScript
 ```
 
 ```python
@@ -170,8 +182,16 @@ with Browser() as browser:
     print(browser.click(3))                      # only what changed
 ```
 
-The TypeScript SDK is in [`sdk/typescript`](sdk/typescript/README.md). Both SDKs come with four example Claude agents:
-shopping, research, form filling and web-app testing. Docs: [Python](https://docs.b4ai.xyz/python/),
+```ts
+import { Browser } from "b4ai";
+
+const browser = await Browser.launch();
+console.log(await browser.goto("news.ycombinator.com"));
+await browser.close();
+```
+
+Both SDKs come with four example Claude agents: shopping, research, form filling and web-app testing
+([Python](sdk/python/examples), [TypeScript](sdk/typescript/examples)). Docs: [Python](https://docs.b4ai.xyz/python/),
 [TypeScript](https://docs.b4ai.xyz/typescript/).
 
 ### Rules for the agent

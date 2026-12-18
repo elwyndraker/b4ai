@@ -3,22 +3,14 @@ title: TypeScript SDK
 description: Drive b4AI from Node.js, and build agents with Claude or other models.
 ---
 
-:::note[Not on npm yet]
-Until the first release, install it from the repository.
-:::
-
 ## Install
 
 ```sh
-# the b4ai program
-cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
-# downloads a browser, connects your AI apps
-b4ai setup
-# this SDK, built from a copy of the repository
-git clone https://github.com/elwyndraker/b4ai && cd b4ai/sdk/typescript && npm install && npm run build
+npm install b4ai     # this SDK and the `b4ai` command
+npx b4ai setup       # gets a browser, connects your AI apps
 ```
 
-You need Node.js 18 or newer (22.18 or newer to run the `.ts` examples directly). There are no runtime dependencies. The SDK finds `b4ai` on your `PATH`, or in `$B4AI_BIN`.
+You need Node.js 18 or newer (22.18 or newer to run the `.ts` examples directly). There are no runtime dependencies. The first time it runs, the package downloads the `b4ai` program for your system (about 9 MB) from the GitHub release and checks it against the checksums published with the package. It keeps it in `~/.cache/b4ai/bin`. To use your own build instead, set `$B4AI_BIN`.
 
 ## Use it
 

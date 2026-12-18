@@ -2,20 +2,17 @@
 
 Python SDK for **b4AI**, the headless browser for AI agents. Pages come back as compact text with numbered elements, and only the changes come back after each action, so agents use far fewer tokens.
 
-> Not on PyPI yet: install it from GitHub, as below.
-
-## Install (about 5 minutes)
+## Install
 
 ```sh
-# 1. the b4ai program
-cargo install --locked --git https://github.com/elwyndraker/b4ai b4ai-cli
-# 2. downloads a browser, connects your AI apps
-b4ai setup
-# 3. this SDK, plus the Anthropic SDK for the examples
-pip install "b4ai[examples] @ git+https://github.com/elwyndraker/b4ai#subdirectory=sdk/python"
+pip install b4ai               # the b4ai program and this SDK
+b4ai setup                     # gets a browser, connects your AI apps
+pip install "b4ai[examples]"   # optional: the Anthropic SDK, for the example agents
 ```
 
-Python 3.9 or newer. The SDK itself has no dependencies. It finds `b4ai` on your PATH, or in `$B4AI_BIN`.
+You need Python 3.9 or newer. The SDK has no dependencies. It uses the `b4ai` program installed with it (or `$B4AI_BIN`, or `b4ai` on your PATH).
+
+Website: https://b4ai.xyz · Docs: https://docs.b4ai.xyz/python/ · Source: https://github.com/elwyndraker/b4ai
 
 ## Use it
 
@@ -68,7 +65,7 @@ browser.openai_tools()        # ...or in OpenAI's format
 browser.tool_result(name, input)   # run a tool call: (text, is_error), never raises
 ```
 
-[`examples/agent.py`](examples/agent.py) is a complete Claude agent in about 120 lines. The other examples reuse it:
+[`examples/agent.py`](https://github.com/elwyndraker/b4ai/blob/main/sdk/python/examples/agent.py) is a complete Claude agent in about 120 lines. The other examples reuse it:
 
 | Example | Run | What it shows |
 |---|---|---|
