@@ -16,8 +16,9 @@ import { createInterface } from "node:readline";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { downloadedBinary, ensureBinary, VERSION } from "./install.js";
 
-export const VERSION = "0.1.0";
+export { VERSION };
 const PROTOCOL_VERSION = "2025-06-18";
 
 /** A browser action failed, was blocked, or was refused by a person. */
@@ -92,7 +93,10 @@ export interface LaunchOptions {
   blockDomains?: string[];
   /** Keep cookies and logins in this folder between runs. */
   profile?: string;
-  /** Path to the `b4ai` program (default: $B4AI_BIN, then `b4ai` on the PATH). */
+  /**
+   * Path to the `b4ai` program. Default: $B4AI_BIN, else the one this package
+   * downloaded, else `b4ai` on the PATH, else it is downloaded now (once).
+   */
   binary?: string;
   /** Extra `b4ai` options, e.g. ["--no-block"]. */
   args?: string[];
@@ -103,10 +107,15 @@ export interface LaunchOptions {
 
 type Json = Record<string, any>;
 
-/** The `b4ai` program: `binary`, else $B4AI_BIN, else `b4ai` on the PATH. */
-export function findBinary(binary?: string): string {
+/**
+ * The `b4ai` program, if it is already here: `binary`, else $B4AI_BIN, else
+ * the one this package downloaded, else `b4ai` on the PATH. `null` if none.
+ */
+function localBinary(binary?: string): string | null {
   if (binary) return binary;
   if (process.env.B4AI_BIN) return process.env.B4AI_BIN;
+  const downloaded = downloadedBinary();
+  if (downloaded) return downloaded;
   const exts = process.platform === "win32" ? [".exe", ".cmd", ""] : [""];
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     for (const ext of exts) {
@@ -114,10 +123,28 @@ export function findBinary(binary?: string): string {
       if (dir && existsSync(candidate)) return candidate;
     }
   }
+  return null;
+}
+
+/** The `b4ai` program already on this computer (see `LaunchOptions.binary`). Throws if there is none. */
+export function findBinary(binary?: string): string {
+  const found = localBinary(binary);
+  if (found) return found;
   throw new BrowserError(
-    "the b4AI program was not found. Install it, run `b4ai setup`, and make sure `b4ai` is on your PATH " +
+    "the b4AI program was not found. `Browser.launch()` downloads it, or run `npx b4ai setup` " +
       "(or pass binary or set B4AI_BIN).",
   );
+}
+
+/** The `b4ai` program, downloading it first (once) if it isn't on this computer yet. */
+export async function getBinary(binary?: string): Promise<string> {
+  const found = localBinary(binary);
+  if (found) return found;
+  try {
+    return await ensureBinary((m) => console.error(m));
+  } catch (e) {
+    throw new BrowserError((e as Error).message);
+  }
 }
 
 /** One browser session. Create it with `Browser.launch()`; call `close()` when done. */
@@ -157,7 +184,7 @@ export class Browser {
 
   /** Start `b4ai` and connect to it. */
   static async launch(opts: LaunchOptions = {}): Promise<Browser> {
-    const bin = findBinary(opts.binary);
+    const bin = await getBinary(opts.binary);
     const args: string[] = [];
     for (const d of opts.allowDomains ?? []) args.push("--allow-domain", d);
     for (const d of opts.blockDomains ?? []) args.push("--block-domain", d);

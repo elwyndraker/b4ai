@@ -1,15 +1,26 @@
+# `pip install b4ai` installs the `b4ai` program (built from crates/b4ai-cli) and this Python SDK together.
+# Build a wheel for this computer: `uvx maturin build --release` from this folder.
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
 
 [project]
 name = "b4ai"
-version = "0.1.0"
-description = "Python SDK for b4AI, the headless browser for AI agents"
+dynamic = ["version"] # from the Cargo workspace, so the program and the SDK always match
+description = "b4AI, the headless browser for AI agents: the b4ai program and its Python SDK"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.9"
 dependencies = []
+keywords = ["ai-agents", "browser", "headless", "mcp", "llm", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Software Development :: Libraries",
+]
 
 [project.urls]
 Homepage = "https://b4ai.xyz"
@@ -20,5 +31,9 @@ Issues = "https://github.com/elwyndraker/b4ai/issues"
 [project.optional-dependencies]
 examples = ["anthropic>=2.16"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.maturin]
+bindings = "bin"
+manifest-path = "../../crates/b4ai-cli/Cargo.toml"
+python-source = "src"
+module-name = "b4ai"
+strip = true

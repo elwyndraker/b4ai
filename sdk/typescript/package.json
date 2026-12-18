@@ -1,7 +1,16 @@
 {
   "name": "b4ai",
   "version": "0.1.0",
-  "description": "TypeScript SDK for b4AI, the headless browser for AI agents",
+  "description": "b4AI, the headless browser for AI agents: TypeScript SDK and the b4ai command",
+  "keywords": [
+    "ai-agents",
+    "browser",
+    "headless",
+    "mcp",
+    "llm",
+    "automation",
+    "claude"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://docs.b4ai.xyz/typescript/",
   "repository": {
@@ -15,6 +24,9 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "b4ai": "dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -23,7 +35,10 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "checksums.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=18"

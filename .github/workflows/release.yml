@@ -1,0 +1,237 @@
+# Builds the b4ai program for every system and publishes it.
+#
+# Release: set the same version in Cargo.toml (workspace), sdk/python/src/b4ai/__init__.py,
+# sdk/typescript/package.json and sdk/typescript/src/install.ts, commit, then push a tag:
+#   git tag v0.1.0 && git push origin v0.1.0
+# That publishes:
+#   - a GitHub release with the program for each system (b4ai-<system>.gz) and SHA256SUMS,
+#   - the Python package to PyPI (one wheel per system, the program inside),
+#   - the npm package, which downloads the program from the GitHub release on first use.
+# PyPI and npm trust this workflow directly (trusted publishing), so no tokens are stored here.
+#
+# Trial run: Actions > Release > Run workflow builds and checks everything and publishes nothing.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  check:
+    name: Check versions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          cargo_v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          npm_v=$(node -p "require('./sdk/typescript/package.json').version")
+          ts_v=$(grep -oP 'export const VERSION = "\K[^"]+' sdk/typescript/src/install.ts)
+          py_v=$(grep -oP '^__version__ = "\K[^"]+' sdk/python/src/b4ai/__init__.py)
+          echo "Cargo $cargo_v, npm $npm_v, install.ts $ts_v, Python $py_v"
+          if [ "$cargo_v" != "$npm_v" ] || [ "$cargo_v" != "$ts_v" ] || [ "$cargo_v" != "$py_v" ]; then
+            echo "::error::The versions differ. Set the same version in all four places."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$cargo_v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $cargo_v."
+            exit 1
+          fi
+          echo "version=$cargo_v" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.system }}
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu, manylinux: "2_28" }
+          - { system: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, manylinux: "2_28" }
+          - { system: darwin-arm64, runner: macos-latest, target: aarch64-apple-darwin }
+          - { system: darwin-x64, runner: macos-latest, target: x86_64-apple-darwin }
+          - { system: win32-x64, runner: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Put the licence files in the package
+        shell: bash
+        run: cp LICENSE NOTICE sdk/python/
+      - name: Build the Python package (the program inside)
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: sdk/python
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          args: --release --out dist
+      - name: Take the program out of the package
+        shell: bash
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          python - <<'EOF'
+          import glob, gzip, os, zipfile
+          system = os.environ["SYSTEM"]
+          exe = "b4ai.exe" if system.startswith("win32") else "b4ai"
+          (wheel,) = glob.glob("sdk/python/dist/*.whl")
+          with zipfile.ZipFile(wheel) as z:
+              name = next(n for n in z.namelist() if n.endswith(".data/scripts/" + exe))
+              program = z.read(name)
+          os.makedirs("out", exist_ok=True)
+          open(os.path.join("out", exe), "wb").write(program)
+          with gzip.GzipFile(os.path.join("out", f"b4ai-{system}.gz"), "wb", mtime=0) as f:
+              f.write(program)
+          print(f"{wheel}: {len(program) / 1e6:.1f} MB program")
+          EOF
+      - name: Check that the program runs
+        # The Intel Mac build is made on an Apple Silicon runner, so it can't be run there.
+        if: matrix.system != 'darwin-x64'
+        shell: bash
+        run: |
+          if [ -f out/b4ai.exe ]; then ./out/b4ai.exe --version; else chmod +x out/b4ai && ./out/b4ai --version; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.system }}
+          path: sdk/python/dist/*.whl
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-${{ matrix.system }}
+          path: out/b4ai-${{ matrix.system }}.gz
+          if-no-files-found: error
+
+  npm-package:
+    name: Build the npm package
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: program-*
+          path: programs
+          merge-multiple: true
+      - name: Write the checksums the package checks its download against
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          cd programs
+          sha256sum b4ai-*.gz > SHA256SUMS
+          cat SHA256SUMS
+          node -e '
+            const fs = require("fs");
+            const files = {};
+            for (const line of fs.readFileSync("SHA256SUMS", "utf8").trim().split("\n")) {
+              const [sum, name] = line.split(/\s+/);
+              files[name] = sum;
+            }
+            if (Object.keys(files).length !== 5) throw new Error("expected 5 programs");
+            fs.writeFileSync("../sdk/typescript/checksums.json", JSON.stringify({ version: process.env.VERSION, files }, null, 2) + "\n");
+          '
+      - name: Build and pack
+        working-directory: sdk/typescript
+        run: |
+          cp ../../LICENSE ../../NOTICE .
+          npm ci
+          npm run build
+          npm pack
+          tar -tzf b4ai-*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: sdk/typescript/b4ai-*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sha256sums
+          path: programs/SHA256SUMS
+
+  github-release:
+    name: Publish the GitHub release
+    if: github.ref_type == 'tag'
+    needs: [check, build, npm-package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: program-*
+          path: assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sha256sums
+          path: assets
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          cat > notes.md <<EOF
+          Install:
+
+          \`\`\`sh
+          pip install b4ai        # Python: the b4ai program and the Python SDK
+          npx b4ai setup          # Node.js: downloads the program, gets a browser, connects your AI apps
+          \`\`\`
+
+          The files below are the \`b4ai\` program for each system, gzip-compressed (\`gunzip b4ai-<system>.gz\`).
+          Check them against \`SHA256SUMS\`. Docs: https://docs.b4ai.xyz
+          EOF
+          gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "b4AI $VERSION" --notes-file notes.md --verify-tag
+
+  pypi:
+    name: Publish to PyPI
+    if: github.ref_type == 'tag'
+    needs: [check, build, github-release]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/b4ai/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  npm:
+    name: Publish to npm
+    if: github.ref_type == 'tag'
+    # After the GitHub release: the package downloads the program from it.
+    needs: [check, npm-package, github-release]
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/b4ai
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - run: npm publish b4ai-*.tgz --access public

@@ -19,6 +19,8 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+import sysconfig
 import threading
 from typing import Any, Callable, Iterable, Optional
 
@@ -54,7 +56,7 @@ def parse_extract(text: str) -> dict:
     warnings = [line for line in text.splitlines() if line.startswith(("warning:", "note:"))]
     start, end = text.find("\n{"), text.rfind("\n}")
     if start < 0 or end < start:
-        raise AbError(f"no data in the extract result: {text[:200]}")
+        raise BrowserError(f"no data in the extract result: {text[:200]}")
     # Lines the safety layer marked start with "⚠ "; the mark is in "warnings".
     body = "\n".join(line[2:] if line.startswith("⚠ ") else line for line in text[start + 1 : end + 2].splitlines())
     data = json.loads(body)
@@ -62,9 +64,27 @@ def parse_extract(text: str) -> dict:
     return data
 
 
+def _installed_with_this_package() -> Optional[str]:
+    """The `b4ai` program that `pip install b4ai` put beside this Python, if any.
+
+    It is in the environment's scripts folder, which is on the PATH only while
+    the environment is active, so look there directly.
+    """
+    exe = "b4ai.exe" if os.name == "nt" else "b4ai"
+    folders = [sysconfig.get_path("scripts")]
+    user = "osx_framework_user" if sys.platform == "darwin" and getattr(sys, "_framework", "") else f"{os.name}_user"
+    if user in sysconfig.get_scheme_names():  # `pip install --user`
+        folders.append(sysconfig.get_path("scripts", user))
+    for folder in folders:
+        candidate = os.path.join(folder, exe)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def find_binary(binary: Optional[str] = None) -> str:
-    """The `b4ai` program: `binary`, else $B4AI_BIN, else `b4ai` on the PATH."""
-    path = binary or os.environ.get("B4AI_BIN") or shutil.which("b4ai")
+    """The `b4ai` program: `binary`, else $B4AI_BIN, else the one installed with this package, else `b4ai` on the PATH."""
+    path = binary or os.environ.get("B4AI_BIN") or _installed_with_this_package() or shutil.which("b4ai")
     if not path:
         raise BrowserError(
             "the b4AI program was not found. Install it, run `b4ai setup`, and make sure `b4ai` is on your PATH "

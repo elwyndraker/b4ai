@@ -9,3 +9,9 @@ site/dist/
 site/dist-docs/
 site/.wrangler/
 site/.astro/
+# Copied in by the release build (see .github/workflows/release.yml)
+sdk/python/LICENSE
+sdk/python/NOTICE
+sdk/typescript/LICENSE
+sdk/typescript/NOTICE
+sdk/typescript/checksums.json
