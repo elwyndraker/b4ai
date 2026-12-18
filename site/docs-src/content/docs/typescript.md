@@ -14,6 +14,7 @@ cd b4ai/sdk/typescript && npm install && npm run build
 ```
 :::
 
+Once it's on npm:
 
 ```sh
 npm install b4ai     # this SDK and the `b4ai` command
