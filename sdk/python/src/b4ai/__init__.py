@@ -25,7 +25,7 @@ import threading
 from typing import Any, Callable, Iterable, Optional
 
 __all__ = ["Browser", "BrowserError", "Approval", "find_binary"]
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 PROTOCOL_VERSION = "2025-06-18"
 

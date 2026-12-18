@@ -6,6 +6,10 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
+## 2026-12-18: 0.1.2, `b4ai setup` works again
+
+- **Fix:** `b4ai setup` stopped with "the browser started but could not show a page" even when the browser worked. Its check still looked for the old lowercase name. Run `uv tool upgrade b4ai`, then `b4ai setup`.
+
 ## 2026-12-18: 0.1.1, screenshots at any screen size
 
 - **See a page the way a phone, tablet or desktop shows it.** `browser_screenshot` takes a `device` (`phone`, `tablet`, `desktop`) or any `width`, then puts the page back to its normal size.

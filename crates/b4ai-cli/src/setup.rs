@@ -214,7 +214,7 @@ async fn check_browser(chrome: Option<PathBuf>) -> Result<()> {
     let result = async {
         s.act(Action::Navigate { url: "data:text/html,<h1>b4AI works</h1>".into() }).await?;
         let page = s.observe(Mode::Read).await?;
-        ensure!(page.contains("b4ai works"), "the browser started but could not show a page:\n{page}");
+        ensure!(page.contains("b4AI works"), "the browser started but could not show a page:\n{page}");
         Ok(())
     }
     .await;

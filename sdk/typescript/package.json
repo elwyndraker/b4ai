@@ -1,6 +1,6 @@
 {
   "name": "b4ai",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "b4AI, the headless browser for AI agents: TypeScript SDK and the b4ai command",
   "keywords": [
     "ai-agents",
