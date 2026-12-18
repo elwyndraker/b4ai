@@ -251,6 +251,13 @@ pub fn log_entry(p: &Value) -> Option<Entry> {
     })
 }
 
+/// The browser's own request for `/favicon.ico`. Full Chrome asks for it on
+/// every page that names no icon, so a missing one is not the page's error.
+pub fn is_default_favicon(url: &str) -> bool {
+    let path = url.split_once("://").map_or(url, |(_, rest)| rest.find('/').map_or("", |i| &rest[i..]));
+    path.split(['?', '#']).next() == Some("/favicon.ico")
+}
+
 /// A request that got an HTTP error status.
 pub fn http_error(method: &str, url: &str, status: i64, kind: &str) -> Entry {
     Entry {
@@ -335,6 +342,15 @@ mod tests {
 
         assert!(log_entry(&json!({ "entry": { "source": "network", "level": "error", "text": "404" } })).is_none());
         assert!(log_entry(&json!({ "entry": { "source": "security", "level": "error", "text": "CSP" } })).is_some());
+    }
+
+    #[test]
+    fn default_favicon() {
+        assert!(is_default_favicon("http://127.0.0.1:8080/favicon.ico"));
+        assert!(is_default_favicon("https://app.local/favicon.ico?v=2"));
+        assert!(!is_default_favicon("http://localhost/img/favicon.ico"));
+        assert!(!is_default_favicon("http://localhost/api/favicon.ico.json"));
+        assert!(!is_default_favicon("http://localhost/"));
     }
 
     #[test]

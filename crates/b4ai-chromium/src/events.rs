@@ -430,7 +430,8 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
         }
         "Network.responseReceived" => {
             let status = p["response"]["status"].as_i64().unwrap_or(0);
-            if status < 400 {
+            let url = p["response"]["url"].as_str().unwrap_or_default();
+            if status < 400 || devlog::is_default_favicon(url) {
                 return;
             }
             let Some(sid) = ev.session_id else { return };
@@ -439,7 +440,7 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
             let method = st.sessions.values().find_map(|s| s.requests.get(&id)).map(|r| r.0.clone());
             let entry = devlog::http_error(
                 method.as_deref().unwrap_or("GET"),
-                p["response"]["url"].as_str().unwrap_or_default(),
+                url,
                 status,
                 p["type"].as_str().unwrap_or_default(),
             );
