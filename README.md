@@ -87,6 +87,14 @@ pip install b4ai
 
 If pip refuses with `externally-managed-environment` (Fedora, Ubuntu 23.04+, Debian 12+ and some macOS Pythons), install it as a tool instead: `pipx install b4ai` or `uv tool install b4ai`.
 
+**No Python yet?** Windows doesn't come with it, so `pip` is "not recognized". The quickest way in is [uv](https://docs.astral.sh/uv/), a small Python tool installer. In Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+On macOS or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a **new** terminal and run `uv tool install b4ai`. (If `b4ai` is then "not recognized", run `uv tool update-shell` and open a new terminal again.)
+
 **Node.js:** the npm package is coming soon. Until then, use `pip install b4ai` or the download below.
 
 **Download:** the [latest release](https://github.com/elwyndraker/b4ai/releases/latest) has the program for each

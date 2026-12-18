@@ -9,9 +9,19 @@ b4AI is a headless browser built for AI agents. Your agent sees each page as sho
 
 b4AI runs on Linux (x64 and ARM), macOS (Apple Silicon and Intel) and Windows (x64). Pick one:
 
+With Python 3.9 or newer, this installs the `b4ai` program and the Python SDK:
+
 ```sh
-pip install b4ai       # Python 3.9+: the b4ai program and the Python SDK
+pip install b4ai
 ```
+
+**No Python yet?** Windows doesn't come with it, so `pip` is "not recognized". The quickest way in is [uv](https://docs.astral.sh/uv/), a small Python tool installer. In Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+On macOS or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a **new** terminal and run `uv tool install b4ai`. (If `b4ai` is then "not recognized", run `uv tool update-shell` and open a new terminal again.)
 
 If pip refuses with `externally-managed-environment` (Fedora, Ubuntu 23.04+, Debian 12+ and some macOS Pythons), install it as a tool instead: `pipx install b4ai` or `uv tool install b4ai`.
 
