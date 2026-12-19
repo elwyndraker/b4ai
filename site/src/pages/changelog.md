@@ -6,6 +6,13 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
+## 2026-12-19: 0.1.4, signed agent identity
+
+- **Sites can check that a visit comes from your agent.** `b4ai identity init https://bots.example.com` makes a key, and b4AI then signs every request with it (Web Bot Auth, the format Cloudflare verifies). Sites that allow verified agents can let yours in instead of blocking an unknown bot.
+- The identity is yours: you publish the public key on your own domain (`b4ai identity directory` writes the files) and register it with Cloudflare. The private key stays in your system's keychain, and the AI never sees it.
+- `b4ai identity check` asks Cloudflare whether it recognises the signature. `--no-identity` turns signing off for one run. See [agent identity](https://docs.b4ai.xyz/identity/#a-signed-identity-for-your-agent).
+- **b4AI tells you when an update is out.** After a command, your terminal shows one line with the update command. In an AI app, the AI is told once so it can pass it on. b4AI checks PyPI at most once a day; turn it off with `B4AI_NO_UPDATE_CHECK=1`.
+
 ## 2026-12-18: 0.1.3, saved logins
 
 - **Your agent can log in without seeing your passwords.** Save a login once with `b4ai logins add github.com`. When the agent is on the sign-in page and calls `browser_login`, b4AI asks you, then types the username, password and one-time code itself. The agent only learns whether it worked.

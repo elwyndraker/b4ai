@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 
 const RELEASES = "https://github.com/elwyndraker/b4ai/releases/download";
 
