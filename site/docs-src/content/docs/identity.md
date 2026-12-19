@@ -5,6 +5,10 @@ description: Let your agent log in to sites as you, without the AI ever seeing y
 
 Your agent's identity is **yours to give**. You choose which of your logins it may use, and b4AI types the password itself, so it never reaches the AI.
 
+<video controls playsinline preload="none" poster="/videos/saved-logins.jpg" width="1920" height="1080" style="width:100%;height:auto" aria-label="Video, 24 seconds: saving a login and letting the agent sign in without seeing the password">
+  <source src="/videos/saved-logins.mp4" type="video/mp4" />
+</video>
+
 ## Save a login
 
 ```sh
@@ -63,6 +67,10 @@ The vault is opened for each login and wiped from memory afterwards. There is no
 Many sites, and every site behind Cloudflare, block browsers they can't identify. With a signed identity, b4AI signs each request it sends (the Web Bot Auth standard, built on HTTP Message Signatures). A site can then check that a visit comes from your agent and not an anonymous scraper. Sites that allow verified agents let it in.
 
 The identity is **yours**: you make the key and publish its public half on a domain you control. b4AI never shares one key between its users.
+
+<video controls playsinline preload="none" poster="/videos/signed-identity.jpg" width="1920" height="1080" style="width:100%;height:auto" aria-label="Video, 24 seconds: making a signed identity, publishing the key and checking it with Cloudflare">
+  <source src="/videos/signed-identity.mp4" type="video/mp4" />
+</video>
 
 ```sh
 b4ai identity init https://bots.example.com   # make the key; b4AI signs every request from now on
