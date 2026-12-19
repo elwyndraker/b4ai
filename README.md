@@ -73,6 +73,12 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
 - The key is kept in your system's keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). You
   choose which logins each agent may use. See [saved logins](https://docs.b4ai.xyz/identity/).
 
+**Signed agent identity**
+- `b4ai identity init https://bots.example.com` makes a key, and b4AI signs every request with it (Web Bot Auth), so
+  sites and Cloudflare can check which agent is visiting instead of blocking an unknown bot. You publish the public
+  key on your own domain; the private key stays in your keychain. See
+  [agent identity](https://docs.b4ai.xyz/identity/#a-signed-identity-for-your-agent).
+
 **Crypto wallets (optional)**
 - EVM (Ethereum, Base) and Solana wallets the agent can use, with x402 payments for paid pages and APIs.
 - **Mainnet only, so it spends real money.** A person approves every signature and transfer by default, hard limits
@@ -261,7 +267,7 @@ cd sdk/typescript && npm install && npm test             # TypeScript SDK
 | `crates/b4ai-core` | Engine-independent agent layer: snapshots, actions, diffs, the `Backend` trait |
 | `crates/b4ai-chromium` | Chromium backend: tabs, frames, blocking, cookie banners; `agent.js` builds snapshots in the page |
 | `crates/b4ai-cdp` | Minimal Chrome DevTools Protocol client and browser launcher |
-| `crates/b4ai-vault` | Saved logins: encrypted vault with its key in the OS keychain, filling sign-in forms, one-time codes |
+| `crates/b4ai-vault` | Saved logins: encrypted vault with its key in the OS keychain, filling sign-in forms, one-time codes; the signed agent identity (Web Bot Auth) |
 | `crates/b4ai-guard` | Safety layer: policy, approvals, site rules, personal-data hiding, injection warnings, activity log |
 | `crates/b4ai-blocklist` | Ad, tracker and annoyance blocking |
 | `crates/b4ai-wallet` | EVM and Solana wallets: keystore, transfers, x402, decoding and simulation, scam lists |

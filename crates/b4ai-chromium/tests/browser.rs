@@ -69,7 +69,7 @@ async fn browser(cfg: Config, blocker: Option<Blocker>) -> Option<Session<Chromi
 }
 
 fn plain() -> Config {
-    Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false }
+    Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false, identity: None }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -185,7 +185,7 @@ async fn developer_mode_on_local_pages() {
 async fn frames_tabs_consent_and_blocking() {
     let port = serve_fixtures().await;
     let blocker = Blocker::from_rules("||pagead2.googlesyndication.com^\n##.ad_banner\n");
-    let cfg = Config { block_ads: true, reject_cookies: true, domains: None, wallet: None, dev: false };
+    let cfg = Config { block_ads: true, reject_cookies: true, domains: None, wallet: None, dev: false, identity: None };
     let Some(mut s) = browser(cfg, Some(blocker)).await else { return };
     let page = s.act(Action::Navigate { url: format!("http://127.0.0.1:{port}/features.html") }).await.unwrap();
 
@@ -244,6 +244,7 @@ async fn safety_layer_end_to_end() {
         domains: Some(Arc::new(policy.domains.clone())),
         wallet: None,
         dev: false,
+        identity: None,
     };
     if b4ai_cdp::find_chrome().is_none() {
         eprintln!("skipping: no Chromium found (set B4AI_CHROME)");
@@ -397,7 +398,14 @@ async fn web3_apps_use_the_agent_wallet_safely() {
     let wallet = Arc::new(AgentWallet::new(policy, ks, owner.clone(), None).unwrap());
     wallet.set_scam_lists(b4ai_wallet::scam::ScamLists::default());
 
-    let cfg = Config { block_ads: false, reject_cookies: false, domains: None, wallet: Some(wallet), dev: false };
+    let cfg = Config {
+        block_ads: false,
+        reject_cookies: false,
+        domains: None,
+        wallet: Some(wallet),
+        dev: false,
+        identity: None,
+    };
     let backend = ChromiumBackend::launch_with_blocker(LaunchOptions::default(), cfg, None).await.unwrap();
     let mut s = Session::new(backend);
     let page = s.act(Action::Navigate { url: format!("http://127.0.0.1:{port}/dapp.html") }).await.unwrap();
@@ -517,7 +525,14 @@ async fn paid_pages_are_paid_within_limits() {
     let policy = b4ai_guard::WalletPolicy { auto_pay_up_to_usd: 0.10, ..Default::default() };
     let wallet = Arc::new(AgentWallet::new(policy, ks, owner.clone(), None).unwrap());
     wallet.set_scam_lists(b4ai_wallet::scam::ScamLists::default());
-    let cfg = Config { block_ads: false, reject_cookies: false, domains: None, wallet: Some(wallet), dev: false };
+    let cfg = Config {
+        block_ads: false,
+        reject_cookies: false,
+        domains: None,
+        wallet: Some(wallet),
+        dev: false,
+        identity: None,
+    };
     let backend = ChromiumBackend::launch_with_blocker(LaunchOptions::default(), cfg, None).await.unwrap();
     let mut s = Session::new(backend);
 

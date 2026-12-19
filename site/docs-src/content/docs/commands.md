@@ -21,6 +21,7 @@ b4ai [OPTIONS] <COMMAND>
 | `b4ai log` | Show the local activity log. `--days N` (default 7). `b4ai log wipe` deletes the log and its key |
 | `b4ai logins ...` | Save the logins the agent may use: `add <site>` (`--username`, `--code`), `list`, `remove <site>`, `forget --yes`. See [saved logins](/identity/) |
 | `b4ai wallet ...` | Manage the agent's crypto wallets. See [wallets and payments](/wallet/) |
+| `b4ai identity ...` | The agent's signed identity (Web Bot Auth): `init <https address>` (`--key-file`), `directory` (`--out`, `--days`), `check`, `show`, `forget --yes`. See [agent identity](/identity/#a-signed-identity-for-your-agent) |
 
 ## Options
 
@@ -37,6 +38,7 @@ These work with every command.
 | `--profile <DIR>` | Keep cookies and logins in this folder between runs (default: a fresh profile every run) |
 | `--no-log` | Don't write the activity log |
 | `--no-wallet` | Don't offer the wallet to pages, and don't pay for pages |
+| `--no-identity` | Don't sign requests with the agent's identity |
 | `--no-block` | Don't block ads and trackers |
 | `--no-cookie-reject` | Leave cookie banners alone |
 | `--dev` | Record console messages and failed requests on every site, not just local ones |
@@ -77,7 +79,7 @@ quit
 | `B4AI_VAULT_PASSPHRASE` | The passphrase for saved logins, where there is no system keychain. AI apps need it in their settings for b4ai |
 | `B4AI_LOGIN_PASSWORD`, `B4AI_LOGIN_TOTP` | The password and two-step key for `b4ai logins add`, instead of typing them |
 | `B4AI_CONFIG_DIR` | Where the policy file and log key live (default `~/.config/b4ai`) |
-| `B4AI_DATA_DIR` | Where saved logins, wallets and the activity log live (default `~/.local/share/b4ai`) |
+| `B4AI_DATA_DIR` | Where saved logins, the identity, wallets and the activity log live (default `~/.local/share/b4ai`) |
 | `B4AI_CACHE_DIR` | Where filter lists, scam lists and downloaded browsers live (default `~/.cache/b4ai`) |
 | `B4AI_DEBUG=1` | Print internal details |
 

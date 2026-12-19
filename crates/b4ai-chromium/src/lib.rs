@@ -14,8 +14,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use b4ai_blocklist::Blocker;
 use b4ai_cdp::{Browser, Connection, LaunchOptions};
 use b4ai_core::{
-    Action, ActionFacts, Backend, LoginForm, Mode, Screenshots, ScrollDir, ShotOptions, Snapshot, WalletProvider,
-    normalize_url,
+    Action, ActionFacts, Backend, LoginForm, Mode, RequestSigner, Screenshots, ScrollDir, ShotOptions, Snapshot,
+    WalletProvider, normalize_url,
 };
 use b4ai_guard::DomainRules;
 use base64::Engine as _;
@@ -54,11 +54,14 @@ pub struct Config {
     pub wallet: Option<Arc<dyn WalletProvider>>,
     /// Collect console messages on every site, not only local addresses.
     pub dev: bool,
+    /// Sign every request with the agent's identity (Web Bot Auth), so
+    /// sites can check which agent sent it.
+    pub identity: Option<Arc<dyn RequestSigner>>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { block_ads: true, reject_cookies: true, domains: None, wallet: None, dev: false }
+        Self { block_ads: true, reject_cookies: true, domains: None, wallet: None, dev: false, identity: None }
     }
 }
 
@@ -115,7 +118,7 @@ impl ChromiumBackend {
             let tag = format!("{:x}{:x}", nanos, std::process::id());
             WalletHook { provider, binding: format!("__b4aiw_{tag}"), resolve: format!("__b4air_{tag}") }
         });
-        let hooks = Arc::new(Hooks { blocker: blocker.clone(), domains, wallet });
+        let hooks = Arc::new(Hooks { blocker: blocker.clone(), domains, wallet, signer: cfg.identity.clone() });
         events::spawn(conn.clone(), shared.clone(), hooks.clone());
         conn.call(None, "Target.setDiscoverTargets", json!({ "discover": true })).await?;
         // Agents don't download files unless that is added deliberately.

@@ -53,7 +53,8 @@ async fn browser(policy: Policy, approver: impl Approver + 'static) -> Option<Gu
         eprintln!("skipping: no Chromium found (set B4AI_CHROME)");
         return None;
     }
-    let cfg = Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false };
+    let cfg =
+        Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false, identity: None };
     let backend = ChromiumBackend::launch(LaunchOptions::default(), cfg).await.unwrap();
     Some(Guarded::new(Session::new(backend), Guard::with_log(policy, Arc::new(approver), None)))
 }

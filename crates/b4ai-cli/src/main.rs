@@ -7,6 +7,7 @@ macro_rules! say {
 }
 
 mod bench;
+mod identity;
 mod logins;
 mod mcp;
 mod repl;
@@ -91,6 +92,9 @@ pub struct BrowserArgs {
     /// local addresses (localhost, 127.0.0.1, private networks).
     #[arg(long, global = true)]
     dev: bool,
+    /// Don't sign requests with the agent's identity (`b4ai identity`).
+    #[arg(long, global = true)]
+    no_identity: bool,
     /// Ask through the fallback (the AI app's own prompt) before
     /// `--approve-cmd`. Set by the MCP server.
     #[arg(skip)]
@@ -162,6 +166,22 @@ impl BrowserArgs {
         Ok(Some(w))
     }
 
+    /// The agent's signed identity, if the user has made one. A key that
+    /// can't be read is reported, and the browser runs without it.
+    pub fn identity(&self) -> Option<Arc<dyn b4ai_core::RequestSigner>> {
+        if self.no_identity {
+            return None;
+        }
+        let id = b4ai_vault::identity::Identity::open().ok().filter(|id| id.exists())?;
+        match id.load() {
+            Ok(signer) => Some(Arc::new(signer)),
+            Err(e) => {
+                eprintln!("b4ai: not signing requests: {e:#}");
+                None
+            }
+        }
+    }
+
     /// Start the browser. `ask` is how to reach a person for approvals.
     pub async fn start(&self, ask: Arc<dyn Approver>) -> Result<Guarded<ChromiumBackend>> {
         let wallet = self.wallet(ask.clone())?;
@@ -180,6 +200,7 @@ impl BrowserArgs {
             domains: Some(Arc::new(policy.domains.clone())),
             wallet: wallet.map(|w| w as Arc<dyn b4ai_core::WalletProvider>),
             dev: self.dev,
+            identity: self.identity(),
         };
         let backend = match &self.connect {
             Some(ws) => ChromiumBackend::connect(ws, cfg).await?,
@@ -262,6 +283,12 @@ enum Command {
         #[command(subcommand)]
         action: logins::LoginsAction,
     },
+    /// The agent's signed identity (Web Bot Auth): sites can check which
+    /// agent is visiting.
+    Identity {
+        #[command(subcommand)]
+        action: identity::IdentityAction,
+    },
     /// Manage the agent's crypto wallets (EVM and Solana).
     Wallet {
         #[command(subcommand)]
@@ -331,6 +358,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Log { action, days } => log_cmd(b, action, days),
         Command::Logins { action } => logins::run(b, action),
         Command::Wallet { action } => wallet::run(b, action).await,
+        Command::Identity { action } => identity::run(action).await,
     }
 }
 

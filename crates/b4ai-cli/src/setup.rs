@@ -196,7 +196,8 @@ fn find_shell(dir: &Path) -> Option<PathBuf> {
 /// Start the browser, open a page and read it back.
 async fn check_browser(chrome: Option<PathBuf>) -> Result<()> {
     let opts = b4ai_cdp::LaunchOptions { executable: chrome, ..Default::default() };
-    let cfg = Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false };
+    let cfg =
+        Config { block_ads: false, reject_cookies: false, domains: None, wallet: None, dev: false, identity: None };
     let backend = match ChromiumBackend::launch(opts, cfg).await {
         Ok(b) => b,
         Err(e) => {

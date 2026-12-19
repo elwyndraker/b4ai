@@ -58,6 +58,31 @@ Or per AI app, on the command line: `b4ai mcp --use-login github.com`. Give each
 
 The vault is opened for each login and wiped from memory afterwards. There is no command that shows a saved password.
 
+## A signed identity for your agent
+
+Many sites, and every site behind Cloudflare, block browsers they can't identify. With a signed identity, b4AI signs each request it sends (the Web Bot Auth standard, built on HTTP Message Signatures). A site can then check that a visit comes from your agent and not an anonymous scraper. Sites that allow verified agents let it in.
+
+The identity is **yours**: you make the key and publish its public half on a domain you control. b4AI never shares one key between its users.
+
+```sh
+b4ai identity init https://bots.example.com   # make the key; b4AI signs every request from now on
+b4ai identity directory                       # write the key directory to publish
+b4ai identity check                           # does Cloudflare recognise the signature?
+b4ai identity show                            # address, key id and public key
+b4ai identity forget --yes                    # delete the identity and its key
+```
+
+1. **Make the key.** `b4ai identity init` takes the https address that will publish the public key, for example a subdomain of your company's site. The private key goes into your system's keychain, or into a file only you can read where there is none (`--key-file`, for servers).
+2. **Publish the key directory.** `b4ai identity directory` writes `.well-known/http-message-signatures-directory` and a `_headers` file into `./b4ai-identity`. Publish that folder at your address. Cloudflare Pages and Netlify read `_headers` as they are. On other hosts, serve the directory with the content type and the two signature headers the command prints. The directory's own signature is valid for 30 days (`--days`), so run the command again and republish before then.
+3. **Register it with Cloudflare.** In the Cloudflare dashboard, go to BotBase > Submission form and choose *Web Bot Auth*. Enter the full directory URL, including the `/.well-known/...` path, and link a public page that says what your agent does. Cloudflare registers organizations and businesses, not individuals. A key can take up to a day to work after approval.
+4. **Check it.** `b4ai identity check` sends one signed request to Cloudflare's test address. It reports *verified*, or *well formed but not known yet* while registration is pending.
+
+What each request carries: `Signature-Agent` (your address), `Signature-Input` and `Signature`. They cover the site's host and your address, expire after a minute, and use a fresh random value every time, so a copied signature is soon useless. Every request is signed, including images and scripts from other sites. Each one gets a signature for its own host.
+
+**What it tells sites.** Every site you visit can see which agent is calling, and the address names you. That is the point, but turn it off for one run with `--no-identity` when you don't want it.
+
+**What it doesn't do.** Signing doesn't get past a site that blocks all bots, or a site's own firewall rules. It lets site owners choose to let your agent in.
+
 ## Coming next
 
 :::caution[Not built yet]
@@ -65,5 +90,5 @@ These parts are planned. None of them is available today.
 :::
 
 - **An email address for the agent**, for signing up to sites and receiving verification codes, without handing over your own inbox.
-- **A verifiable identity** (the Web Bot Auth standard), so sites can check that a visit comes from an accountable agent and not an anonymous scraper.
+- **A b4AI identity** for people with no domain of their own, run by b4AI Cloud.
 - **A separate process for secrets**, so saved passwords and wallet keys live apart from the browser.

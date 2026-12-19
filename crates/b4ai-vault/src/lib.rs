@@ -8,6 +8,7 @@
 //! b4AI types the password into the site itself ([`log_in`]); the AI only
 //! learns whether it worked.
 
+pub mod identity;
 mod login;
 pub mod totp;
 
@@ -395,7 +396,9 @@ fn create_private_dir(dir: &Path) -> Result<()> {
 /// Write a file only the user can read, replacing the old one in one step.
 fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
-    let tmp = path.with_extension("json.tmp");
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     #[cfg(unix)]

@@ -12,7 +12,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use b4ai_blocklist::Blocker;
 use b4ai_cdp::{Connection, Event};
-use b4ai_core::{PaymentRequired, WalletProvider};
+use b4ai_core::{PaymentRequired, RequestSigner, WalletProvider};
 use b4ai_guard::DomainRules;
 use serde_json::{Value, json};
 
@@ -55,6 +55,8 @@ pub struct Hooks {
     pub blocker: Option<Arc<Blocker>>,
     pub domains: Option<Arc<DomainRules>>,
     pub wallet: Option<WalletHook>,
+    /// Signs every request with the agent's identity (Web Bot Auth).
+    pub signer: Option<Arc<dyn RequestSigner>>,
 }
 
 pub struct WalletHook {
@@ -68,7 +70,7 @@ pub struct WalletHook {
 impl Hooks {
     /// Requests have to pass through us.
     pub fn intercepts(&self) -> bool {
-        self.blocker.is_some() || self.domains.is_some() || self.wallet.is_some()
+        self.blocker.is_some() || self.domains.is_some() || self.wallet.is_some() || self.signer.is_some()
     }
 }
 
@@ -312,15 +314,21 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
                 ad || off_limits.is_some()
             };
             let mut cont = json!({ "requestId": request_id });
-            if let Some((name, value)) = add_header {
-                // Repeat the page request with the payment attached.
+            // The payment, when repeating a page request that asked for one,
+            // and the agent's signature.
+            let mut extra: Vec<(String, String)> = add_header.into_iter().collect();
+            if !block && let Some(signer) = &hooks.signer {
+                extra.extend(signer.sign(url));
+            }
+            if !extra.is_empty() {
                 let mut headers: Vec<Value> = p["request"]["headers"]
                     .as_object()
                     .into_iter()
                     .flatten()
+                    .filter(|(k, _)| !extra.iter().any(|(name, _)| name.eq_ignore_ascii_case(k)))
                     .map(|(k, v)| json!({ "name": k, "value": v.as_str().unwrap_or_default() }))
                     .collect();
-                headers.push(json!({ "name": name, "value": value }));
+                headers.extend(extra.into_iter().map(|(name, value)| json!({ "name": name, "value": value })));
                 cont["headers"] = json!(headers);
             }
             let conn = conn.clone();

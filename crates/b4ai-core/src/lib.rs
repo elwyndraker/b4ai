@@ -4,10 +4,12 @@
 //! lighter engines later) only implement [`Backend`].
 
 mod diff;
+mod identity;
 mod session;
 mod wallet;
 
 pub use diff::diff_snapshots;
+pub use identity::RequestSigner;
 pub use session::Session;
 pub use wallet::{BoxFuture, PaidHeader, PaymentRequired, WalletProvider};
 
