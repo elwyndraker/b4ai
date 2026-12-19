@@ -2,7 +2,7 @@
 layout: ../layouts/Legal.astro
 title: Privacy Policy
 description: What b4AI and this website collect. In short, almost nothing.
-updated: '2026-12-18'
+updated: '2026-12-19'
 draft: false
 ---
 
@@ -36,6 +36,7 @@ To work, b4AI fetches some public files. The services that host them see your IP
 - **Wallet scam lists** (MetaMask, ScamSniffer, Phantom), at most daily, only if you have made a wallet.
 - **Blockchain network data** from public RPC endpoints, when the wallet checks balances, simulates or sends transactions. You can use your own endpoints instead.
 - **A browser** (Google's headless Chrome), once, if you have none and ask b4AI to download one.
+- **The newest version number** from PyPI (pypi.org, where b4AI is published), at most once a day, so b4AI can tell you when an update is out. The request carries b4AI's version and nothing else. Turn off with `B4AI_NO_UPDATE_CHECK=1`.
 
 ### Websites your agent visits
 

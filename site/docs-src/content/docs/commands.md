@@ -80,7 +80,8 @@ quit
 | `B4AI_LOGIN_PASSWORD`, `B4AI_LOGIN_TOTP` | The password and two-step key for `b4ai logins add`, instead of typing them |
 | `B4AI_CONFIG_DIR` | Where the policy file and log key live (default `~/.config/b4ai`) |
 | `B4AI_DATA_DIR` | Where saved logins, the identity, wallets and the activity log live (default `~/.local/share/b4ai`) |
-| `B4AI_CACHE_DIR` | Where filter lists, scam lists and downloaded browsers live (default `~/.cache/b4ai`) |
+| `B4AI_CACHE_DIR` | Where filter lists, scam lists, downloaded browsers and the last update check live (default `~/.cache/b4ai`) |
+| `B4AI_NO_UPDATE_CHECK=1` | Don't check for a newer version, and don't show the update note |
 | `B4AI_DEBUG=1` | Print internal details |
 
 b4AI sets two variables for the `--approve-cmd` command: `B4AI_APPROVAL`, the question, and `B4AI_APPROVAL_SITE`, the site it is about.

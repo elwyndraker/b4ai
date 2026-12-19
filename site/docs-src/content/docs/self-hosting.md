@@ -11,6 +11,7 @@ b4AI is self-hosted by design. The open-source version runs entirely on your com
 - **Scam lists** for the wallet (MetaMask, ScamSniffer, Phantom), downloaded at most daily, and only if you have made a wallet. Turn the wallet off with `--no-wallet`.
 - **The networks' public RPC endpoints**, for balances, simulation and payments, only when the wallet is used. You can set your own in the policy file.
 - **A browser download**, once, if `b4ai setup` or `b4ai install-browser` finds no browser.
+- **PyPI**, at most once a day, for the newest version number, so b4AI can tell you when an update is out. The request carries nothing but b4AI's version. Turn it off with `B4AI_NO_UPDATE_CHECK=1`; it is also off when `CI` is set, and in the Python and TypeScript SDKs.
 
 Nothing about you or the pages you visit is sent anywhere. There is no telemetry.
 

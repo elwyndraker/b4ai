@@ -64,7 +64,7 @@ Across 10 real sites, against the real Playwright MCP ([details](bench/results-2
   content is wrapped in tags the page can't break out of.
 - **Ads, trackers and cookie banners:** blocked with Brave's adblock engine; cookie banners are answered with *reject*.
 - **Nothing sent home:** no telemetry. The only connections b4AI makes on its own are downloads of public filter and
-  scam lists.
+  scam lists, and a once-a-day look at PyPI for a newer version (off with `B4AI_NO_UPDATE_CHECK=1`).
 - **Fresh profile every run**, and an encrypted activity log on your own computer.
 
 **Saved logins**

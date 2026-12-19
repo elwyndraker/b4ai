@@ -142,7 +142,9 @@ class Browser:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                env={**os.environ, **(env or {})},
+                # The program's own "new version" note is for people at a terminal
+                # and AI apps, not for programs: this package's version is yours to pin.
+                env={"B4AI_NO_UPDATE_CHECK": "1", **os.environ, **(env or {})},
                 text=True,
                 encoding="utf-8",
                 bufsize=1,

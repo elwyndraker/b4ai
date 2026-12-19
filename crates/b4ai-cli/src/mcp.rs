@@ -142,7 +142,8 @@ pub async fn run(mut args: BrowserArgs) -> Result<()> {
     });
 
     let ask: Arc<dyn Approver> = Arc::new(ClientApprover(client.clone()));
-    let mut server = Server { args, ask, session: None, wallet: None, client: client.clone() };
+    let update = crate::update::enabled().then(crate::update::start);
+    let mut server = Server { args, ask, session: None, wallet: None, client: client.clone(), update };
     while let Some(msg) = rx.recv().await {
         if let Some(r) = server.handle(msg).await {
             client.send(&r).await?;
@@ -162,6 +163,8 @@ struct Server {
     /// Created once, shared by the browser and the wallet tools.
     wallet: Option<Option<Arc<AgentWallet>>>,
     client: Arc<Client>,
+    /// The check for a newer b4AI; its note goes once into a tool result.
+    update: Option<crate::update::Check>,
 }
 
 impl Server {
@@ -196,7 +199,13 @@ impl Server {
         let name = params["name"].as_str().unwrap_or_default();
         let args = &params["arguments"];
         match self.run_tool(name, args).await {
-            Ok(content) => json!({ "content": content }),
+            Ok(mut content) => {
+                if let Some(latest) = self.update.as_ref().and_then(|c| c.newer()) {
+                    content.push(text(crate::update::agent_note(&latest)));
+                    self.update = None; // once a session
+                }
+                json!({ "content": content })
+            }
             Err(e) => json!({ "content": [{ "type": "text", "text": format!("error: {e:#}") }], "isError": true }),
         }
     }

@@ -12,6 +12,7 @@ mod logins;
 mod mcp;
 mod repl;
 mod setup;
+mod update;
 mod wallet;
 
 use std::path::PathBuf;
@@ -294,6 +295,9 @@ enum Command {
         #[command(subcommand)]
         action: wallet::WalletAction,
     },
+    /// Ask PyPI for the newest version (run in the background, once a day).
+    #[command(hide = true)]
+    UpdateCheck,
     /// Show or delete the local activity log.
     Log {
         #[command(subcommand)]
@@ -322,9 +326,22 @@ enum LogAction {
 
 #[tokio::main]
 async fn main() {
+    use std::io::IsTerminal;
     let cli = Cli::parse();
-    if let Err(e) = run(cli).await {
+    // A note about a newer version, after the command, for a person at a
+    // terminal. `b4ai mcp` tells the AI instead (see mcp.rs).
+    let check = (update::enabled()
+        && !matches!(cli.command, Command::Mcp | Command::UpdateCheck)
+        && std::io::stderr().is_terminal())
+    .then(update::start);
+    let result = run(cli).await;
+    if let Err(e) = &result {
         eprintln!("error: {e:#}");
+    }
+    if let Some(latest) = check.and_then(|c| c.newer()) {
+        eprintln!("\n{}", update::terminal_note(&latest));
+    }
+    if result.is_err() {
         std::process::exit(1);
     }
 }
@@ -359,6 +376,10 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Logins { action } => logins::run(b, action),
         Command::Wallet { action } => wallet::run(b, action).await,
         Command::Identity { action } => identity::run(action).await,
+        Command::UpdateCheck => {
+            update::run_check().await;
+            Ok(())
+        }
     }
 }
 

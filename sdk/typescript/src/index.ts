@@ -197,7 +197,10 @@ export class Browser {
     if (opts.profile) args.push("--profile", opts.profile);
     args.push(...(opts.args ?? []), "mcp");
 
-    const proc = spawn(bin, args, { env: { ...process.env, ...opts.env }, stdio: ["pipe", "pipe", "pipe"] });
+    // The program's own "new version" note is for people at a terminal and
+    // AI apps, not for programs: this package's version is yours to pin.
+    const env = { B4AI_NO_UPDATE_CHECK: "1", ...process.env, ...opts.env };
+    const proc = spawn(bin, args, { env, stdio: ["pipe", "pipe", "pipe"] });
     const started = new Promise<void>((resolve, reject) => {
       proc.once("spawn", () => resolve());
       proc.once("error", (e: NodeJS.ErrnoException) =>

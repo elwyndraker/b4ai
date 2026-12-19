@@ -17,11 +17,17 @@ Both control a real browser. b4AI sends far less text: across our ten benchmark 
 
 ### Does b4AI send my data anywhere?
 
-No. There is no telemetry. It downloads public filter lists every few days and, if you have made a wallet, public scam lists and network data. See [self-hosting](/self-hosting/) for the full list.
+No. There is no telemetry. It downloads public filter lists every few days and, if you have made a wallet, public scam lists and network data. Once a day it asks PyPI for the newest version number, to tell you when an update is out. See [self-hosting](/self-hosting/) for the full list.
+
+### How do I know when there's an update?
+
+b4AI tells you. After a command finishes in your terminal, it prints one line when a newer version is out, with the command to update. In an AI app, it adds the same note once to a reply, for the AI to pass on. It checks at most once a day. Turn it off with `B4AI_NO_UPDATE_CHECK=1`.
 
 ### Does it get past captchas and bot detection?
 
 No, and it doesn't try to. b4AI is for agents acting on your behalf, within sites' rules. See the [acceptable use policy](https://b4ai.xyz/acceptable-use/).
+
+What it does instead is let your agent say who it is. With a [signed identity](/identity/#a-signed-identity-for-your-agent), every request carries your agent's signature, so sites and Cloudflare can recognise it and choose to let it in.
 
 ### Can my agent log in to sites?
 
