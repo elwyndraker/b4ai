@@ -49,6 +49,7 @@ export default defineConfig({
 					label: 'Start here',
 					items: [
 						{ label: 'Quickstart', link: '/' },
+						{ label: 'Upgrade b4AI', slug: 'upgrade' },
 						{ label: 'Concepts', slug: 'concepts' },
 						{ label: 'Connect an AI app (MCP)', slug: 'mcp' },
 					],

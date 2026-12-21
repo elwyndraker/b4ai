@@ -112,7 +112,7 @@ b4ai --version
 ```
 
 If `b4ai` is "not recognized" or "not found", run `uv tool update-shell` and open a new terminal. Update later with
-`uv tool upgrade b4ai`.
+`uv tool install b4ai@latest`.
 
 Other ways: `pipx install b4ai`; `pip install b4ai` inside a virtual environment (or `py -m pip install b4ai` on
 Windows); in your own Python project, `uv add b4ai`. The [install guide](https://docs.b4ai.xyz/) has step-by-step
@@ -179,7 +179,7 @@ b4ai repl example.com                    # browse by hand; type `help`
 ### Update or remove
 
 ```sh
-uv tool upgrade b4ai            # update (pipx upgrade b4ai, or pip install --upgrade b4ai)
+uv tool install b4ai@latest     # update (pipx upgrade b4ai, or pip install --upgrade b4ai)
 uv tool uninstall b4ai          # remove (pipx uninstall b4ai, or pip uninstall b4ai)
 ```
 

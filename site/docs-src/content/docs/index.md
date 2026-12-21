@@ -7,6 +7,8 @@ b4AI is a headless browser built for AI agents. Your agent sees each page as sho
 
 ## 1. Install
 
+Already installed? [Upgrade b4AI](/upgrade/).
+
 b4AI runs on Windows (x64), macOS (Apple Silicon and Intel) and Linux (x64 and ARM). The easiest way on every system is [uv](https://docs.astral.sh/uv/), a small, free installer for Python tools: you don't need Python first, uv fetches what it needs. Follow the steps for your system.
 
 ### Windows
@@ -81,12 +83,15 @@ Install it into your project like any package: `pip install b4ai` in a virtual e
 
 ### Update or remove
 
+To [upgrade b4AI and its MCP server](/upgrade/) with uv, run this command even if you installed a specific version.
+
 ```sh
-uv tool upgrade b4ai      # update to the newest version
-uv tool uninstall b4ai    # remove it
+uv tool install b4ai@latest
 ```
 
-(With pipx: `pipx upgrade b4ai` and `pipx uninstall b4ai`.)
+Restart your AI app to load the new version. If you installed with pipx, use `pipx upgrade b4ai` instead.
+
+To remove b4AI, run `uv tool uninstall b4ai` or `pipx uninstall b4ai`, depending on how you installed it.
 
 ### Other ways
 
