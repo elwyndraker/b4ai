@@ -17,11 +17,6 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      recover_015:
-        type: boolean
-        default: false
-        description: Recover v0.1.5 for GitHub and PyPI only
 
 permissions:
   contents: read
@@ -31,7 +26,6 @@ concurrency:
 
 jobs:
   check:
-    if: ${{ !inputs.recover_015 }}
     name: Check versions
     runs-on: ubuntu-latest
     outputs:
@@ -65,7 +59,7 @@ jobs:
           - { system: linux-x64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu, manylinux: "2_28" }
           - { system: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, manylinux: "2_28" }
           - { system: darwin-arm64, runner: macos-latest, target: aarch64-apple-darwin }
-          - { system: darwin-x64, runner: macos-latest, target: x86_64-apple-darwin }
+          - { system: darwin-x64, runner: macos-15-intel, target: x86_64-apple-darwin }
           - { system: win32-x64, runner: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.runner }}
     steps:
@@ -103,8 +97,6 @@ jobs:
           print(f"{wheel}: {len(program) / 1e6:.1f} MB program")
           EOF
       - name: Check that the program runs
-        # The Intel Mac build is made on an Apple Silicon runner, so it can't be run there.
-        if: matrix.system != 'darwin-x64'
         shell: bash
         run: |
           if [ -f out/b4ai.exe ]; then ./out/b4ai.exe --version; else chmod +x out/b4ai && ./out/b4ai --version; fi
@@ -241,118 +233,3 @@ jobs:
         with:
           name: npm-package
       - run: npm publish b4ai-*.tgz --access public
-
-  intel-recovery:
-    if: inputs.recover_015 && github.ref == 'refs/heads/main'
-    runs-on: macos-15-intel
-    strategy:
-      matrix:
-        include:
-          - { system: darwin-x64, target: x86_64-apple-darwin }
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: b2ab2e6d0188eb49a282f1befe49fc6ac4a6f0ff
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Put the licence files in the package
-        shell: bash
-        run: cp LICENSE NOTICE sdk/python/
-      - name: Build the Python package (the program inside)
-        uses: PyO3/maturin-action@v1
-        with:
-          working-directory: sdk/python
-          target: ${{ matrix.target }}
-          manylinux: ${{ matrix.manylinux || 'off' }}
-          args: --release --out dist
-      - name: Take the program out of the package
-        shell: bash
-        env:
-          SYSTEM: ${{ matrix.system }}
-        run: |
-          python - <<'EOF'
-          import glob, gzip, os, zipfile
-          system = os.environ["SYSTEM"]
-          exe = "b4ai.exe" if system.startswith("win32") else "b4ai"
-          (wheel,) = glob.glob("sdk/python/dist/*.whl")
-          with zipfile.ZipFile(wheel) as z:
-              name = next(n for n in z.namelist() if n.endswith(".data/scripts/" + exe))
-              program = z.read(name)
-          os.makedirs("out", exist_ok=True)
-          open(os.path.join("out", exe), "wb").write(program)
-          with gzip.GzipFile(os.path.join("out", f"b4ai-{system}.gz"), "wb", mtime=0) as f:
-              f.write(program)
-          print(f"{wheel}: {len(program) / 1e6:.1f} MB program")
-          EOF
-      - name: Check that the program runs
-        shell: bash
-        run: |
-          if [ -f out/b4ai.exe ]; then ./out/b4ai.exe --version; else chmod +x out/b4ai && ./out/b4ai --version; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wheel-${{ matrix.system }}
-          path: sdk/python/dist/*.whl
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: program-${{ matrix.system }}
-          path: out/b4ai-${{ matrix.system }}.gz
-          if-no-files-found: error
-
-  recover-github:
-    needs: intel-recovery
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: program-*
-          path: assets
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 50972470580
-          pattern: program-*
-          path: assets
-          merge-multiple: true
-      - uses: actions/checkout@v4
-        with:
-          ref: v0.1.5
-          path: source
-      - name: Verify source and publish all five binaries
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(git -C source rev-parse HEAD)" = b2ab2e6d0188eb49a282f1befe49fc6ac4a6f0ff
-          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/50972470580 --jq .head_sha)" = b2ab2e6d0188eb49a282f1befe49fc6ac4a6f0ff
-          (cd assets && gzip -t b4ai-*.gz && sha256sum b4ai-*.gz > SHA256SUMS && test "$(wc -l < SHA256SUMS)" -eq 5)
-          awk '/^## / { if (++i == 2) exit } i == 1' source/site/src/pages/changelog.md | tail -n +2 > notes.md
-          echo 'New install: `uv tool install b4ai` then `b4ai setup`. [Documentation](https://docs.b4ai.xyz/)' >> notes.md
-          gh release create v0.1.5 assets/* --repo "$GITHUB_REPOSITORY" --title "b4AI 0.1.5" --notes-file notes.md --verify-tag
-
-  recover-pypi:
-    needs: recover-github
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      actions: read
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: wheel-*
-          path: dist
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 50972470580
-          pattern: wheel-*
-          path: dist
-          merge-multiple: true
-      - run: test "$(ls dist/b4ai-0.1.5-*.whl | wc -l)" -eq 5
-      - uses: pypa/gh-action-pypi-publish@release/v1
