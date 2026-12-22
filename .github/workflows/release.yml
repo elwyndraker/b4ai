@@ -6,8 +6,8 @@
 # That publishes:
 #   - a GitHub release with the program for each system (b4ai-<system>.gz) and SHA256SUMS,
 #   - the Python package to PyPI (one wheel per system, the program inside),
-#   - the npm package, which downloads the program from the GitHub release on first use.
-# PyPI and npm trust this workflow directly (trusted publishing), so no tokens are stored here.
+#   - the npm package only when the repository variable PUBLISH_NPM is true.
+# Keep packaging the TypeScript SDK because that job also generates SHA256SUMS.
 #
 # Trial run: Actions > Release > Run workflow builds and checks everything and publishes nothing.
 
@@ -217,7 +217,7 @@ jobs:
 
   npm:
     name: Publish to npm
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && vars.PUBLISH_NPM == 'true'
     # After the GitHub release: the package downloads the program from it.
     needs: [check, npm-package, github-release]
     runs-on: ubuntu-latest

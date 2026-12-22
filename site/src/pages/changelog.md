@@ -6,7 +6,7 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
-## 2026-12-21: 0.1.5, browser recovery and shared spending limits
+## 2026-12-22: 0.1.5, browser recovery and shared spending limits
 
 - **Recover after a crash.** b4AI refreshes tabs and frames after missed events. If Chrome exits, b4AI starts a fresh browser or reconnects to the configured endpoint. Take a [full snapshot](https://docs.b4ai.xyz/mcp/#recover-after-a-browser-interruption) before continuing. b4AI never replays an interrupted action. Check whether a payment or submission went through before trying again.
 - **Share USDC limits across sessions.** Sessions using the same wallet directory reserve funds against the daily allowance before signing. Uncertain sends count until midnight UTC. b4AI refuses new USDC payments if it cannot verify spending history. [Restart all older wallet sessions after upgrading](https://docs.b4ai.xyz/wallet/#spending-limits).
