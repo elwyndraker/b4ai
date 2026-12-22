@@ -273,6 +273,10 @@ enum Command {
     },
     /// Download Google's headless Chrome for b4AI (also done by `b4ai setup`).
     InstallBrowser,
+    /// Check the browser, policy, cached filters and MCP setup without changing configuration.
+    Doctor,
+    /// Upgrade a uv tool installation to the latest b4AI release.
+    Update,
     /// Show the safety policy in use, or create a policy file.
     Policy {
         #[command(subcommand)]
@@ -331,7 +335,7 @@ async fn main() {
     // A note about a newer version, after the command, for a person at a
     // terminal. `b4ai mcp` tells the AI instead (see mcp.rs).
     let check = (update::enabled()
-        && !matches!(cli.command, Command::Mcp | Command::UpdateCheck)
+        && !matches!(cli.command, Command::Mcp | Command::UpdateCheck | Command::Doctor | Command::Update)
         && std::io::stderr().is_terminal())
     .then(update::start);
     let result = run(cli).await;
@@ -366,6 +370,8 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Setup { apps, dry_run, no_popup, skip_browser } => {
             setup::run(b, setup::Options { apps, dry_run, no_popup, skip_browser }).await
         }
+        Command::Doctor => setup::doctor(b).await,
+        Command::Update => update::upgrade(),
         Command::InstallBrowser => {
             let path = setup::install_browser().await?;
             say!("{}", path.display());

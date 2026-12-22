@@ -11,12 +11,14 @@ b4ai [OPTIONS] <COMMAND>
 
 | Command | Does |
 |---|---|
+| `b4ai doctor` | Check browser connectivity, policy, cached filter lists and MCP configuration without rewriting settings (0.1.5+) |
+| `b4ai update` | Update a uv tool installation (0.1.5+). For earlier versions use [Upgrade b4AI](/upgrade/) |
 | `b4ai setup [APPS]...` | Get a browser and connect b4AI to your AI apps. Apps: `claude-code`, `claude-desktop`, `cursor`, `vscode`, `windsurf`, `gemini`, `codex`. Also `--dry-run`, `--no-popup`, `--skip-browser` |
 | `b4ai open <URL>` | Open a page and print its snapshot. `--mode full\|act\|read\|extract` |
 | `b4ai repl [URL]` | Browse from the terminal. Approvals are asked on the terminal |
 | `b4ai mcp` | Run as an MCP server over stdio, for AI apps |
 | `b4ai bench [URLS]...` | Compare token cost against raw HTML, page text and an accessibility tree. `--file`, `--playwright`, `--obscura <PATH>` |
-| `b4ai install-browser` | Download Google's headless Chrome (also done by `b4ai setup`) |
+| `b4ai install-browser` | Download or refresh b4AI’s managed headless Chrome. Explicit browser paths still take priority |
 | `b4ai policy` | Show the safety policy in effect. `b4ai policy init` writes a commented policy file |
 | `b4ai log` | Show the local activity log. `--days N` (default 7). `b4ai log wipe` deletes the log and its key |
 | `b4ai logins ...` | Save the logins the agent may use: `add <site>` (`--username`, `--code`), `list`, `remove <site>`, `forget --yes`. See [saved logins](/identity/) |

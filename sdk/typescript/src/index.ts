@@ -161,7 +161,7 @@ export class Browser {
   tools: Tool[] = [];
 
   private nextId = 1;
-  private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
+  private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void; approval: (active: boolean) => void }>();
   private stderrTail: string[] = [];
   private exited: Promise<number | null>;
   private exitCode: number | null | undefined = undefined;
@@ -401,11 +401,28 @@ export class Browser {
     const id = this.nextId++;
     return new Promise<Json>((resolve, reject) => {
       const timeoutMs = this.opts.timeoutMs ?? 120_000;
-      const timer = setTimeout(() => {
+      let remaining = timeoutMs;
+      let started = performance.now();
+      let prompts = 0;
+      const expire = () => {
         this.pending.delete(id);
-        reject(new BrowserError(`b4ai did not answer within ${Math.round(timeoutMs / 1000)} s`));
-      }, timeoutMs);
+        reject(new BrowserError("b4ai timed out. Check the outcome before repeating the action."));
+      };
+      let timer = setTimeout(expire, remaining);
       this.pending.set(id, {
+        approval: (active) => {
+          if (active) {
+            if (++prompts !== 1) return;
+            remaining -= performance.now() - started;
+            clearTimeout(timer);
+            // The MCP server declines unanswered prompts after ten minutes.
+            timer = setTimeout(expire, 610_000);
+          } else if (--prompts === 0 && this.pending.has(id)) {
+            clearTimeout(timer);
+            started = performance.now();
+            timer = setTimeout(expire, Math.max(0, remaining));
+          }
+        },
         resolve: (v) => (clearTimeout(timer), resolve(v)),
         reject: (e) => (clearTimeout(timer), reject(e)),
       });
@@ -448,11 +465,16 @@ export class Browser {
       }
     };
     if (msg.method === "elicitation/create" && this.opts.approve) {
+      // Tool calls are serialized. Only resume the request that received this prompt.
+      const requests = [...this.pending.values()];
+      for (const request of requests) request.approval(true);
       let allowed = false;
       try {
         allowed = Boolean(await this.opts.approve({ message: msg.params?.message ?? "" }));
       } catch {
         allowed = false;
+      } finally {
+        for (const request of requests) request.approval(false);
       }
       reply({ result: allowed ? { action: "accept", content: { approve: true } } : { action: "decline" } });
     } else if (msg.method === "ping") {

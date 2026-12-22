@@ -22,10 +22,11 @@ import subprocess
 import sys
 import sysconfig
 import threading
+import time
 from typing import Any, Callable, Iterable, Optional
 
 __all__ = ["Browser", "BrowserError", "Approval", "find_binary"]
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 PROTOCOL_VERSION = "2025-06-18"
 
@@ -378,10 +379,11 @@ class Browser:
             self._lines.append("")  # end of output
             self._line_ready.notify()
 
-    def _next_line(self) -> str:
+    def _next_line(self, deadline: float) -> str:
         with self._line_ready:
-            if not self._line_ready.wait_for(lambda: self._lines, timeout=self._timeout):
-                raise BrowserError(f"b4ai did not answer within {self._timeout:.0f} s")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not self._line_ready.wait_for(lambda: self._lines, timeout=remaining):
+                raise BrowserError(f"b4ai did not answer within {self._timeout:g} s. Check the outcome before repeating the action.")
             return self._lines.popleft()
 
     def _send(self, msg: dict) -> None:
@@ -401,8 +403,9 @@ class Browser:
             rid = self._next_id
             self._next_id += 1
             self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
+            deadline = time.monotonic() + self._timeout
             while True:
-                line = self._next_line()
+                line = self._next_line(deadline)
                 if line == "":
                     raise BrowserError(self._exited())
                 try:
@@ -410,7 +413,10 @@ class Browser:
                 except json.JSONDecodeError:
                     continue
                 if "method" in msg:
+                    started = time.monotonic()
                     self._handle_server_message(msg)
+                    if msg["method"] == "elicitation/create" and self._approve:
+                        deadline += time.monotonic() - started
                     continue
                 if msg.get("id") != rid:
                     continue

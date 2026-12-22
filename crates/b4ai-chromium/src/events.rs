@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use crate::devlog::{self, DevLog};
 use tokio::sync::broadcast::error::RecvError;
+use tokio::task::JoinSet;
 
 /// Elements in embedded frames get ids from their own range, so an id alone
 /// tells us which frame it belongs to: frame k uses k*FRAME_ID_RANGE + 1...
@@ -25,6 +26,9 @@ pub const FRAME_ID_RANGE: u32 = 100_000;
 
 #[derive(Default)]
 pub struct Shared {
+    /// Incremented on lost events. Only a completed reconciliation acknowledges it.
+    pub revision: u64,
+    pub crashed: Vec<String>,
     pub tabs: Vec<Tab>,
     pub current: usize,
     pub sessions: HashMap<String, SessInfo>,
@@ -171,7 +175,7 @@ impl Shared {
         self.tab_mut(&tab)
     }
 
-    fn remove_tab(&mut self, target_id: &str) {
+    pub fn remove_tab(&mut self, target_id: &str) {
         let Some(pos) = self.tabs.iter().position(|t| t.target_id == target_id) else { return };
         self.tabs.remove(pos);
         self.sessions.retain(|_, s| s.tab != target_id);
@@ -182,7 +186,7 @@ impl Shared {
     }
 
     /// Record every frame of a frame tree (from `Page.getFrameTree`).
-    fn register_tree(&mut self, session: &str, tab: &str, node: &Value) {
+    pub fn register_tree(&mut self, session: &str, tab: &str, node: &Value) {
         let frame = &node["frame"];
         let Some(id) = frame["id"].as_str() else { return };
         let parent = frame["parentId"].as_str().map(String::from);
@@ -211,6 +215,7 @@ pub async fn init_session(conn: &Connection, shared: &Arc<Mutex<Shared>>, sessio
     let result = async {
         let s = Some(session);
         conn.call(s, "Page.enable", json!({})).await?;
+        let _ = conn.call(s, "Inspector.enable", json!({})).await;
         let tree = conn.call(s, "Page.getFrameTree", json!({})).await?;
         {
             let mut st = shared.lock().unwrap();
@@ -248,34 +253,77 @@ pub async fn init_session(conn: &Connection, shared: &Arc<Mutex<Shared>>, sessio
     result
 }
 
-pub fn spawn(conn: Connection, shared: Arc<Mutex<Shared>>, hooks: Arc<Hooks>) {
-    let mut rx = conn.subscribe();
-    tokio::spawn(async move {
-        loop {
-            match rx.recv().await {
-                Ok(ev) => handle(&conn, &shared, &hooks, ev),
-                Err(RecvError::Lagged(_)) => continue,
-                Err(RecvError::Closed) => break,
-            }
+const MAX_HANDLERS: usize = 128;
+
+pub struct EventLoop {
+    task: tokio::task::JoinHandle<()>,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+}
+impl EventLoop {
+    pub async fn shutdown(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+            let _ = (&mut self.task).await;
         }
-    });
+    }
+}
+impl Drop for EventLoop {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
-fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev: Event) {
+pub fn spawn(conn: Connection, shared: Arc<Mutex<Shared>>, hooks: Arc<Hooks>) -> EventLoop {
+    let rx = conn.subscribe();
+    spawn_with_receiver(conn, shared, hooks, rx)
+}
+
+pub(super) fn spawn_with_receiver(
+    conn: Connection,
+    shared: Arc<Mutex<Shared>>,
+    hooks: Arc<Hooks>,
+    mut rx: tokio::sync::broadcast::Receiver<Event>,
+) -> EventLoop {
+    let (stop, mut stopped) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        let mut jobs = JoinSet::new();
+        loop {
+            tokio::select! {
+                biased;
+                _ = &mut stopped => break,
+                _ = conn.closed() => break,
+                result = jobs.join_next(), if !jobs.is_empty() => {
+                    if matches!(result, Some(Err(_))) {
+                        shared.lock().unwrap().revision += 1;
+                    }
+                }
+                event = rx.recv(), if jobs.len() < MAX_HANDLERS => match event {
+                    Ok(ev) => handle(&mut jobs, &conn, &shared, &hooks, ev),
+                    Err(RecvError::Lagged(_)) => shared.lock().unwrap().revision += 1,
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        }
+        jobs.shutdown().await;
+    });
+    EventLoop { task, stop: Some(stop) }
+}
+
+fn handle(jobs: &mut JoinSet<()>, conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev: Event) {
     let (blocker, domains) = (&hooks.blocker, &hooks.domains);
     let p = &ev.params;
     let str_of = |v: &Value| v.as_str().unwrap_or_default().to_string();
     match ev.method.as_str() {
         "Fetch.requestPaused" if !p["responseStatusCode"].is_null() => {
             let Some(sid) = ev.session_id else { return };
-            response_paused(conn, shared, hooks, sid, p);
+            response_paused(jobs, conn, shared, hooks, sid, p);
         }
         "Runtime.bindingCalled" => {
             let (Some(sid), Some(w)) = (ev.session_id, &hooks.wallet) else { return };
             if p["name"] != w.binding.as_str() {
                 return;
             }
-            wallet_call(conn, shared, w, sid, p);
+            wallet_call(jobs, conn, shared, w, sid, p);
         }
         "Fetch.requestPaused" => {
             let Some(sid) = ev.session_id else { return };
@@ -332,7 +380,7 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
                 cont["headers"] = json!(headers);
             }
             let conn = conn.clone();
-            tokio::spawn(async move {
+            jobs.spawn(async move {
                 let s = Some(sid.as_str());
                 let _ = if block {
                     conn.call(
@@ -352,7 +400,7 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
             crate::debug(&format!("frame session for {}", p["targetInfo"]["url"]));
             if p["targetInfo"]["type"] != "iframe" {
                 let conn = conn.clone();
-                tokio::spawn(async move {
+                jobs.spawn(async move {
                     let _ = conn.call(Some(&child), "Runtime.runIfWaitingForDebugger", json!({})).await;
                 });
                 return;
@@ -368,11 +416,25 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
                 f.ctx = None;
             }
             let (conn, shared, hooks) = (conn.clone(), shared.clone(), hooks.clone());
-            tokio::spawn(async move {
+            jobs.spawn(async move {
                 if let Err(e) = init_session(&conn, &shared, &child, &hooks).await {
                     crate::debug(&format!("frame session setup failed: {e:#}"));
                 }
             });
+        }
+        "Target.targetCrashed" | "Inspector.targetCrashed" => {
+            let mut st = shared.lock().unwrap();
+            let target = p["targetId"]
+                .as_str()
+                .map(String::from)
+                .or_else(|| ev.session_id.as_deref().and_then(|sid| st.tab_of(sid)));
+            if let Some(target) = target
+                && st.tabs.iter().any(|t| t.target_id == target)
+                && !st.crashed.contains(&target)
+            {
+                st.crashed.push(target);
+                st.revision += 1;
+            }
         }
         "Target.detachedFromTarget" => {
             let sid = str_of(&p["sessionId"]);
@@ -514,7 +576,14 @@ fn handle(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Arc<Hooks>, ev
 
 /// A page's response, paused before the browser sees it: notice pages that
 /// ask for payment, and report settlement of pages we paid for.
-fn response_paused(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Hooks, sid: String, p: &Value) {
+fn response_paused(
+    jobs: &mut JoinSet<()>,
+    conn: &Connection,
+    shared: &Arc<Mutex<Shared>>,
+    hooks: &Hooks,
+    sid: String,
+    p: &Value,
+) {
     let request_id = p["requestId"].as_str().unwrap_or_default().to_string();
     let url = p["request"]["url"].as_str().unwrap_or_default().to_string();
     let status = p["responseStatusCode"].as_u64().unwrap_or(0);
@@ -543,7 +612,7 @@ fn response_paused(conn: &Connection, shared: &Arc<Mutex<Shared>>, hooks: &Hooks
     }
     let wants_payment = status == 402 && main_doc && hooks.wallet.is_some();
     let (conn, shared) = (conn.clone(), shared.clone());
-    tokio::spawn(async move {
+    jobs.spawn(async move {
         let s = Some(sid.as_str());
         if wants_payment {
             let body = conn.call(s, "Fetch.getResponseBody", json!({ "requestId": request_id })).await.ok();
@@ -579,7 +648,14 @@ fn settlement(headers: &[(String, String)]) -> Option<String> {
 
 /// A web3 app in the page called the wallet. The origin comes from the
 /// browser's own record of the tab's page, never from the page.
-fn wallet_call(conn: &Connection, shared: &Arc<Mutex<Shared>>, w: &WalletHook, sid: String, p: &Value) {
+fn wallet_call(
+    jobs: &mut JoinSet<()>,
+    conn: &Connection,
+    shared: &Arc<Mutex<Shared>>,
+    w: &WalletHook,
+    sid: String,
+    p: &Value,
+) {
     let origin = {
         let st = shared.lock().unwrap();
         let Some(sess) = st.sessions.get(&sid) else { return };
@@ -598,7 +674,7 @@ fn wallet_call(conn: &Connection, shared: &Arc<Mutex<Shared>>, w: &WalletHook, s
         st.wallet_busy += 1;
         st.wallet_last = Some(Instant::now());
     }
-    tokio::spawn(async move {
+    jobs.spawn(async move {
         crate::debug(&format!("wallet request from {origin}: {}", payload["method"]));
         let (ok, value) = match provider.request(&origin, payload).await {
             Ok(v) => (true, v),

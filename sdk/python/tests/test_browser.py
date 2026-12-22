@@ -12,6 +12,7 @@ import pathlib
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve()
@@ -89,6 +90,17 @@ class BrowserTest(unittest.TestCase):
             with self.assertRaises(BrowserError) as e:
                 b.click(999)
             self.assertIn("no longer on the page", str(e.exception))
+
+    def test_approval_time_is_separate_from_action_timeout(self):
+        def decline(_):
+            time.sleep(0.8)
+            return False
+
+        with self.browser(approve=decline) as b:
+            b.goto(f"{self.base}/safety.html")
+            b._timeout = 0.5
+            with self.assertRaisesRegex(BrowserError, "the user said no"):
+                b.click(4)
 
     def test_approvals_reach_the_callback(self):
         asked = []

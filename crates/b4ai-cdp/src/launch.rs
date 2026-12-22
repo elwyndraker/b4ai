@@ -27,7 +27,16 @@ pub struct LaunchOptions {
 pub struct Browser {
     pub conn: Connection,
     child: Option<Child>,
+    stderr: Option<tokio::task::JoinHandle<()>>,
     _profile: Option<tempfile::TempDir>,
+}
+
+impl Drop for Browser {
+    fn drop(&mut self) {
+        if let Some(task) = self.stderr.take() {
+            task.abort();
+        }
+    }
 }
 
 impl Browser {
@@ -90,24 +99,33 @@ impl Browser {
         .context("timed out waiting for the browser to start")??;
 
         // Keep draining stderr so the browser never blocks on a full pipe.
-        tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
+        let stderr = tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
 
         let conn = Connection::connect(&ws_url).await?;
-        Ok(Self { conn, child: Some(child), _profile: profile })
+        Ok(Self { conn, child: Some(child), stderr: Some(stderr), _profile: profile })
     }
 
     /// Attach to a browser that is already running (a remote Chromium,
     /// Lightpanda, or a cloud browser) by its CDP websocket URL.
     pub async fn connect(ws_url: &str) -> Result<Self> {
-        Ok(Self { conn: Connection::connect(ws_url).await?, child: None, _profile: None })
+        Ok(Self { conn: Connection::connect(ws_url).await?, child: None, stderr: None, _profile: None })
     }
 
     pub async fn close(mut self) {
-        let _ = tokio::time::timeout(Duration::from_secs(3), self.conn.call(None, "Browser.close", json!({}))).await;
+        // An attached browser belongs to its owner. Only stop processes we launched.
+        if self.child.is_some() && !self.conn.is_closed() {
+            let _ =
+                tokio::time::timeout(Duration::from_secs(3), self.conn.call(None, "Browser.close", json!({}))).await;
+        }
+        self.conn.shutdown().await;
         if let Some(child) = self.child.as_mut()
             && tokio::time::timeout(Duration::from_secs(3), child.wait()).await.is_err()
         {
             let _ = child.kill().await;
+        }
+        if let Some(task) = self.stderr.take() {
+            task.abort();
+            let _ = task.await;
         }
     }
 }

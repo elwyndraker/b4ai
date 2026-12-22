@@ -4,6 +4,8 @@
 mod devlog;
 mod events;
 mod keys;
+mod recovery;
+use recovery::Source;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -67,6 +69,10 @@ impl Default for Config {
 
 pub struct ChromiumBackend {
     browser: Option<Browser>,
+    event_task: events::EventLoop,
+    source: Source,
+    revision: u64,
+    recovery: Option<&'static str>,
     conn: Connection,
     shared: Arc<Mutex<Shared>>,
     cfg: Config,
@@ -92,22 +98,28 @@ type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 impl ChromiumBackend {
     /// Start a fresh local browser with a throwaway profile.
     pub async fn launch(opts: LaunchOptions, cfg: Config) -> Result<Self> {
-        let (browser, blocker) = tokio::join!(Browser::launch(opts), load_blocker(&cfg));
-        Self::attach(browser?, cfg, blocker).await
+        let (browser, blocker) = tokio::join!(Browser::launch(opts.clone()), load_blocker(&cfg));
+        Self::attach(browser?, cfg, blocker, Source::Local(opts), false).await
     }
 
     /// Start a browser with a ready-made blocker (for tests and embedding).
     pub async fn launch_with_blocker(opts: LaunchOptions, cfg: Config, blocker: Option<Blocker>) -> Result<Self> {
-        Self::attach(Browser::launch(opts).await?, cfg, blocker.map(Arc::new)).await
+        Self::attach(Browser::launch(opts.clone()).await?, cfg, blocker.map(Arc::new), Source::Local(opts), false).await
     }
 
     /// Drive an already-running CDP browser (remote Chromium, Lightpanda...).
     pub async fn connect(ws_url: &str, cfg: Config) -> Result<Self> {
         let (browser, blocker) = tokio::join!(Browser::connect(ws_url), load_blocker(&cfg));
-        Self::attach(browser?, cfg, blocker).await
+        Self::attach(browser?, cfg, blocker, Source::Remote(ws_url.to_owned()), false).await
     }
 
-    async fn attach(browser: Browser, cfg: Config, blocker: Option<Arc<Blocker>>) -> Result<Self> {
+    async fn attach(
+        browser: Browser,
+        cfg: Config,
+        blocker: Option<Arc<Blocker>>,
+        source: Source,
+        fresh: bool,
+    ) -> Result<Self> {
         let conn = browser.conn.clone();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let domains = cfg.domains.clone().filter(|d| !d.is_empty());
@@ -119,16 +131,32 @@ impl ChromiumBackend {
             WalletHook { provider, binding: format!("__b4aiw_{tag}"), resolve: format!("__b4air_{tag}") }
         });
         let hooks = Arc::new(Hooks { blocker: blocker.clone(), domains, wallet, signer: cfg.identity.clone() });
-        events::spawn(conn.clone(), shared.clone(), hooks.clone());
+        let event_task = events::spawn(conn.clone(), shared.clone(), hooks.clone());
+        let backend = Self {
+            browser: Some(browser),
+            conn: conn.clone(),
+            shared,
+            cfg,
+            blocker,
+            hooks,
+            event_task,
+            source,
+            revision: 0,
+            recovery: None,
+        };
         conn.call(None, "Target.setDiscoverTargets", json!({ "discover": true })).await?;
         // Agents don't download files unless that is added deliberately.
         let _ = conn.call(None, "Browser.setDownloadBehavior", json!({ "behavior": "deny" })).await;
 
-        let backend = Self { browser: Some(browser), conn, shared, cfg, blocker, hooks };
         let targets = backend.conn.call(None, "Target.getTargets", json!({})).await?;
         let existing = targets["targetInfos"]
             .as_array()
-            .and_then(|t| t.iter().find(|t| t["type"] == "page"))
+            .and_then(|t| {
+                t.iter().find(|t| {
+                    t["type"] == "page"
+                        && (!fresh || t["url"] == "about:blank" && matches!(backend.source, Source::Local(_)))
+                })
+            })
             .and_then(|t| t["targetId"].as_str())
             .map(String::from);
         let target = match existing {
@@ -140,6 +168,7 @@ impl ChromiumBackend {
     }
 
     pub async fn close(mut self) {
+        self.event_task.shutdown().await;
         if let Some(b) = self.browser.take() {
             b.close().await;
         }
@@ -332,6 +361,9 @@ impl ChromiumBackend {
         let start = Instant::now();
         tokio::time::sleep(Duration::from_millis(60)).await;
         loop {
+            if self.needs_recovery() {
+                return false;
+            }
             let net_quiet_for = {
                 let st = self.shared.lock().unwrap();
                 let now = Instant::now();
@@ -412,6 +444,12 @@ impl ChromiumBackend {
             // (up to 15 minutes) rather than report a half-finished page.
             let wallet_busy = self.shared.lock().unwrap().wallet_busy > 0;
             if start.elapsed() >= max && !(wallet_busy && start.elapsed() < Duration::from_secs(900)) {
+                let mut st = self.shared.lock().unwrap();
+                let warning =
+                    "page readiness timed out, content may be incomplete. Check the result before repeating an action.";
+                if !st.notices.iter().any(|n| n == warning) {
+                    st.notices.push(warning.into());
+                }
                 return false;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -811,6 +849,7 @@ impl ChromiumBackend {
 
 impl Backend for ChromiumBackend {
     async fn perform(&mut self, action: &Action) -> Result<()> {
+        self.before_action().await?;
         let settle = |secs| Duration::from_secs(secs);
         match action {
             Action::Navigate { url } => {
@@ -910,13 +949,17 @@ impl Backend for ChromiumBackend {
                 self.shared.lock().unwrap().notices.retain(|n| n != "a tab was closed");
             }
         }
+        self.ensure_current()?;
         self.adopt_popups().await?;
         self.leave_blocked_page().await;
+        self.ensure_current()?;
         self.settle_payment().await?;
+        self.ensure_current()?;
         Ok(())
     }
 
     async fn login_form(&mut self) -> Result<Option<LoginForm>> {
+        self.before_action().await?;
         // The top frame first, then embedded sign-in frames.
         for frame in self.tab_frames() {
             match self.eval_in(&frame, "__b4ai.loginForm()").await {
@@ -929,6 +972,7 @@ impl Backend for ChromiumBackend {
     }
 
     async fn inspect(&mut self, action: &Action) -> Result<ActionFacts> {
+        self.before_action().await?;
         let page_url = self.eval("location.href").await?.as_str().unwrap_or_default().to_string();
         let (frame, expr) = match action {
             Action::Click { id } | Action::Type { id, .. } | Action::Select { id, .. } | Action::Upload { id, .. } => {
@@ -949,7 +993,11 @@ impl Backend for ChromiumBackend {
     }
 
     async fn snapshot(&mut self, mode: Mode, max_chars: usize) -> Result<Snapshot> {
-        if self.cfg.reject_cookies {
+        self.recover().await?;
+        if self.recovery.is_some() && mode != Mode::Full {
+            bail!("browser state changed. Take a full snapshot before continuing");
+        }
+        if self.cfg.reject_cookies && self.recovery.is_none() {
             self.handle_consent().await;
         }
         let top = self.top_frame().await?;
@@ -968,6 +1016,12 @@ impl Backend for ChromiumBackend {
             (notices, blocked)
         };
         notices.extend(part.notices);
+        let tabs = self.tab_list().await;
+        self.ensure_current()?;
+        let reset = self.recovery.is_some();
+        if let Some(reason) = self.recovery.take() {
+            notices.insert(0, reason.to_owned());
+        }
         Ok(Snapshot {
             url: part.url,
             title: part.title,
@@ -975,7 +1029,8 @@ impl Backend for ChromiumBackend {
             elements: part.elements,
             hidden_removed: part.hidden_removed,
             truncated: part.truncated,
-            tabs: self.tab_list().await,
+            tabs,
+            reset,
             notices,
             blocked: blocked + hidden,
             summary: None,
@@ -983,6 +1038,7 @@ impl Backend for ChromiumBackend {
     }
 
     async fn screenshot(&mut self, opts: &ShotOptions) -> Result<Screenshots> {
+        self.before_action().await?;
         if let Some(s) = opts.screen {
             self.cdp(
                 "Emulation.setDeviceMetricsOverride",

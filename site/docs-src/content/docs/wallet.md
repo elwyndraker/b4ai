@@ -47,6 +47,10 @@ b4ai wallet remove my-sol --yes            # without a backup of the key, its fu
 
 By default **a person approves every payment, signature and transfer**. `--approve-all` does not apply to the wallet. The limits currently cover USDC. ETH and SOL transfers always ask.
 
+Starting in 0.1.5, sessions sharing a wallet directory reserve USDC against the same limits before signing. Restart all older sessions after upgrading. A known failure before submission releases the reservation. A submitted transfer with an uncertain outcome or a signed x402 authorization counts until midnight UTC. Check the outcome before retrying.
+
+If b4AI cannot verify the spending history, it refuses new USDC payments. Preserve both `spending.json` and `spending.lock` when moving or restoring the wallet directory.
+
 ## Before anything is signed
 
 1. **Explained.** The transaction is decoded into plain English. Unlimited token approvals, "control of all your NFTs", Solana authority changes and Permit/Permit2 signatures are flagged.

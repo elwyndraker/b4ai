@@ -6,6 +6,14 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
+## 2026-12-21: 0.1.5, browser recovery and shared spending limits
+
+- **Recover after a crash.** b4AI refreshes tabs and frames after missed events. If Chrome exits, b4AI starts a fresh browser or reconnects to the configured endpoint. Take a [full snapshot](https://docs.b4ai.xyz/mcp/#recover-after-a-browser-interruption) before continuing. b4AI never replays an interrupted action. Check whether a payment or submission went through before trying again.
+- **Share USDC limits across sessions.** Sessions using the same wallet directory reserve funds against the daily allowance before signing. Uncertain sends count until midnight UTC. b4AI refuses new USDC payments if it cannot verify spending history. [Restart all older wallet sessions after upgrading](https://docs.b4ai.xyz/wallet/#spending-limits).
+- **Diagnose setup problems.** Run `b4ai doctor` to check Chrome, MCP settings, policy and cached filters.
+- **Keep approvals responsive.** Browser work queues have limits, and time spent in Python and TypeScript approval callbacks no longer counts against the action timeout. b4AI also warns when a page is still loading or a snapshot is incomplete.
+- **Upgrade from a pinned version.** Run `uv tool install b4ai@latest` and restart your AI app. From 0.1.5 onward, uv tool users can also run `b4ai update`. See the [upgrade guide](https://docs.b4ai.xyz/upgrade/).
+
 ## 2026-12-19: 0.1.4, signed agent identity
 
 - **Sites can check that a visit comes from your agent.** `b4ai identity init https://bots.example.com` makes a key, and b4AI then signs every request with it (Web Bot Auth, the format Cloudflare verifies). Sites that allow verified agents can let yours in instead of blocking an unknown bot.
@@ -24,7 +32,7 @@ lede: What changed, newest first.
 
 ## 2026-12-18: 0.1.2, `b4ai setup` works again
 
-- **Fix:** `b4ai setup` stopped with "the browser started but could not show a page" even when the browser worked. Its check still looked for the old lowercase name. Run `uv tool upgrade b4ai`, then `b4ai setup`.
+- **Fix:** `b4ai setup` stopped with "the browser started but could not show a page" even when the browser worked. Its check still looked for the old lowercase name. Run `uv tool install b4ai@latest`, then `b4ai setup`.
 
 ## 2026-12-18: 0.1.1, screenshots at any screen size
 

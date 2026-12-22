@@ -19,6 +19,10 @@ b4ai --version
 
 Restart your [AI app](/mcp/) so it starts the updated MCP server.
 
+## Troubleshooting
+
+From 0.1.5 onward, uv tool installations can also run `b4ai update`. Use `b4ai doctor` to check the browser, policy, filter cache and AI app configuration. If you use the browser downloaded by b4AI, run `b4ai install-browser` to refresh it separately.
+
 ## Other installation methods
 
 - **pipx** users can run `pipx upgrade b4ai`.

@@ -71,7 +71,7 @@ pub struct AgentWallet {
     approver: Arc<dyn Approver>,
     audit: Option<Arc<AuditLog>>,
     http: reqwest::Client,
-    ledger: Mutex<Ledger>,
+    ledger: Ledger,
     scams: tokio::sync::OnceCell<ScamLists>,
     secrets: Mutex<HashMap<String, Zeroizing<[u8; 32]>>>,
     passphrase: tokio::sync::Mutex<Option<Zeroizing<String>>>,
@@ -90,7 +90,7 @@ impl AgentWallet {
         audit: Option<Arc<AuditLog>>,
     ) -> Result<Self> {
         let http = reqwest::Client::builder().user_agent(concat!("b4ai-wallet/", env!("CARGO_PKG_VERSION"))).build()?;
-        let ledger = Ledger::open(Some(keystore.dir().join("spending.json")));
+        let ledger = Ledger::open(keystore.dir().join("spending.json"));
         let mut id = [0u8; 16];
         getrandom::fill(&mut id).map_err(|e| anyhow!("no randomness: {e}"))?;
         let h: String = id.iter().map(|b| format!("{b:02x}")).collect();
@@ -101,7 +101,7 @@ impl AgentWallet {
             approver,
             audit,
             http,
-            ledger: Mutex::new(ledger),
+            ledger,
             scams: Default::default(),
             secrets: Default::default(),
             passphrase: Default::default(),
@@ -222,7 +222,7 @@ impl AgentWallet {
             ));
         }
         let p = &self.policy;
-        let spent = self.ledger.lock().unwrap().spent_today();
+        let spent = self.ledger.spent_today()?;
         let auto = if p.auto_pay_up_to_usd > 0.0 {
             format!(
                 "x402 payments up to ${:.2} go through without asking; everything else needs the user's approval",
@@ -252,10 +252,14 @@ impl AgentWallet {
         if self.scams().await.address(to) {
             bail!("refused: {to} is on a list of known scam addresses");
         }
-        let usd = if usdc { amount.parse::<f64>().context("bad amount")? } else { 0.0 };
-        if usdc && let Verdict::Refuse(r) = self.ledger.lock().unwrap().check("transfers", usd, &self.policy) {
-            bail!("refused: {r}");
-        }
+        let transfer_units = if usdc {
+            let units: u64 = parse_units(amount, USDC_DECIMALS)?.try_into().map_err(|_| anyhow!("amount too large"))?;
+            self.ledger.check("transfers", units, &self.policy)?;
+            Some(units)
+        } else {
+            None
+        };
+        let reserve = || transfer_units.map(|u| self.ledger.reserve("transfers", u, &self.policy)).transpose();
         let (hash, ok) = match net.family {
             Family::Evm => {
                 let w = EvmWallet::new(&*self.secret(Family::Evm).await?)?;
@@ -284,7 +288,12 @@ impl AgentWallet {
                 .inspect_err(|_| {
                     self.log(&format!("send {amount} {symbol} to {to} on {}", net.key), "", "denied", "")
                 })?;
+                let reservation = reserve()?;
                 let (raw, hash) = w.sign_tx(tx)?;
+                // A transport failure after submission cannot prove non-delivery.
+                if let Some(r) = reservation {
+                    r.commit()?;
+                }
                 chain.send_raw(&raw).await?;
                 (hash.clone(), chain.wait(&hash).await)
             }
@@ -296,7 +305,7 @@ impl AgentWallet {
                     .map_err(|_| anyhow!("amount too large"))?;
                 let ixs = chain.transfer_ixs(&w.pubkey(), &solana::pk(to)?, units, usdc.then_some(net.usdc)).await?;
                 let (msg, signers) = solana::compile(&w.pubkey(), &ixs, &chain.blockhash().await?, false)?;
-                let tx = w.sign_transaction(&solana::unsigned_tx(&msg, signers.len()))?;
+                let tx = solana::unsigned_tx(&msg, signers.len());
                 let sim = chain.simulate(&tx, &w.pubkey()).await;
                 if let Some(f) = sim.fails {
                     bail!("this transfer would fail: {f}");
@@ -310,13 +319,15 @@ impl AgentWallet {
                 .inspect_err(|_| {
                     self.log(&format!("send {amount} {symbol} to {to} on {}", net.key), "", "denied", "")
                 })?;
-                let sig = chain.send(&tx).await?;
+                let reservation = reserve()?;
+                let signed = w.sign_transaction(&tx)?;
+                if let Some(r) = reservation {
+                    r.commit()?;
+                }
+                let sig = chain.send(&signed).await?;
                 (sig.clone(), chain.wait(&sig).await)
             }
         };
-        if usdc {
-            self.ledger.lock().unwrap().record("transfers", usd);
-        }
         let status = match ok {
             Some(true) => "confirmed",
             Some(false) => "FAILED on chain",
@@ -392,7 +403,7 @@ impl AgentWallet {
         let usd = units as f64 / 1e6;
         let amount = fmt_units(U256::from(units), USDC_DECIMALS);
         if let Some(c) = cap
-            && usd > c
+            && units > crate::limits::limit(c)?
         {
             bail!("not paying: the site asks ${usd:.2}, more than the ${c:.2} allowed for this request");
         }
@@ -401,23 +412,23 @@ impl AgentWallet {
         }
         let about = if req.description.is_empty() { String::new() } else { format!(" for \"{}\"", req.description) };
         let what = format!("pay ${usd:.2} ({amount} USDC on {}) to {site}{about}", net.label);
-        let verdict = self.ledger.lock().unwrap().check(site, usd, &self.policy);
+        let verdict = self
+            .ledger
+            .check(site, units, &self.policy)
+            .inspect_err(|e| self.log(&what, site, "refused", &e.to_string()))?;
         match verdict {
-            Verdict::Refuse(r) => {
-                self.log(&what, site, "refused", &r);
-                bail!("not paying: {r}");
-            }
             Verdict::Ask => self
                 .ask(what.clone(), site, vec![Category::Payment])
                 .await
                 .inspect_err(|_| self.log(&what, site, "denied", ""))?,
             Verdict::Auto => {}
         }
+        let reservation = self.ledger.reserve(site, units, &self.policy)?;
         let payload = match net.family {
             Family::Evm => self.x402_evm(&req, &net, units).await?,
             Family::Solana => self.x402_solana(&req, &net, units).await?,
         };
-        self.ledger.lock().unwrap().record(site, usd);
+        reservation.commit()?;
         // Counted when signed: the site holds a valid authorization from now on.
         self.log(
             &what,

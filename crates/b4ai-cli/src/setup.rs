@@ -27,6 +27,50 @@ pub struct Options {
     pub skip_browser: bool,
 }
 
+pub async fn doctor(args: &BrowserArgs) -> Result<()> {
+    say!("b4AI {}", env!("CARGO_PKG_VERSION"));
+    let mut failures = 0;
+    match args.policy() {
+        Ok(_) => say!("Policy loaded"),
+        Err(_) => {
+            failures += 1;
+            say!("Policy unavailable or invalid. Check its syntax and read permissions.");
+        }
+    }
+    match b4ai_blocklist::cached_lists() {
+        Ok(n) => say!(
+            "Fresh readable filter lists {n}/{} (missing or stale lists refresh on use)",
+            b4ai_blocklist::LISTS.len()
+        ),
+        Err(_) => say!("Filter cache unavailable. Check B4AI_CACHE_DIR."),
+    }
+    let home = home().context("cannot find your home folder")?;
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let mut server_args = vec!["mcp".to_string()];
+    if let Some(cmd) = popup_command() {
+        server_args.extend(["--approve-cmd".to_string(), cmd]);
+    }
+    for app in App::ALL.iter().copied() {
+        let state = match app.install(&home, &exe, &server_args, true) {
+            Ok(Outcome::NotInstalled) => continue,
+            Ok(Outcome::Added) => "no b4AI entry",
+            Ok(Outcome::Unchanged) => "configured",
+            Ok(Outcome::Updated | Outcome::LeftAlone(_)) => "custom or different b4AI configuration",
+            Err(_) => {
+                failures += 1;
+                "cannot read configuration, check format and permissions"
+            }
+        };
+        say!("{} MCP: {state}", app.name());
+    }
+    let chrome = args.chrome.clone().or_else(b4ai_cdp::find_chrome).context("no browser found, run b4ai setup")?;
+    say!("Browser {}", chrome.display());
+    check_browser(Some(chrome)).await?;
+    say!("Browser opened and read a local page");
+    ensure!(failures == 0, "{failures} configuration checks failed");
+    Ok(())
+}
+
 pub async fn run(args: &BrowserArgs, opts: Options) -> Result<()> {
     let wanted: Vec<App> = match opts.apps.is_empty() {
         true => App::ALL.to_vec(),
@@ -435,7 +479,11 @@ fn update_json(path: &Path, key: &str, entry: Value, dry_run: bool) -> Result<Ou
 /// Add `[mcp_servers.b4ai]` to Codex's config.toml. An existing entry is left
 /// alone, so we never rewrite a TOML file we don't fully understand.
 fn update_codex(path: &Path, exe: &Path, args: &[String], dry_run: bool) -> Result<Outcome> {
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).context("reading Codex configuration"),
+    };
     let header = format!("[mcp_servers.{SERVER}]");
     if text.lines().any(|l| l.trim() == header) {
         return Ok(if text.contains(&*exe.to_string_lossy()) {

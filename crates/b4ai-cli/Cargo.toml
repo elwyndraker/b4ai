@@ -12,6 +12,7 @@ name = "b4ai"
 path = "src/main.rs"
 
 [dependencies]
+b4ai-blocklist.workspace = true
 b4ai-cdp.workspace = true
 b4ai-core.workspace = true
 b4ai-guard.workspace = true

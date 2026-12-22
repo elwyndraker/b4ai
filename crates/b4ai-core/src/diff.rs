@@ -39,6 +39,9 @@ pub fn diff_snapshots(prev: &Snapshot, next: &Snapshot) -> Option<String> {
     }
 
     let mut title: String = next.notices.iter().map(|n| format!("note: {n}\n")).collect();
+    if next.truncated {
+        title.push_str("note: truncated: changes outside the snapshot may be missing\n");
+    }
     if prev.tabs != next.tabs && next.tabs.len() > 1 {
         title.push_str(&format!("tabs: {}\n", next.tabs.join(" · ")));
     }
@@ -63,6 +66,15 @@ mod tests {
 
     fn snap(body: &str) -> Snapshot {
         Snapshot { url: "https://x".into(), title: "T".into(), body: body.into(), elements: 2, ..Default::default() }
+    }
+
+    #[test]
+    fn unchanged_excerpt_keeps_warnings() {
+        let mut next = snap("same");
+        next.truncated = true;
+        next.notices.push("page readiness timed out".into());
+        let result = diff_snapshots(&snap("same"), &next).unwrap();
+        assert!(result.contains("truncated") && result.contains("timed out"));
     }
 
     #[test]

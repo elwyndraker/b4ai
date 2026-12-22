@@ -72,6 +72,22 @@ test("browse and act", { skip }, async () => {
   }
 });
 
+test("approval time is separate from the action timeout", { skip }, async () => {
+  const b = await launch({
+    approve: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return false;
+    },
+  });
+  try {
+    await b.goto(`${base}/safety.html`);
+    b.opts.timeoutMs = 500;
+    await assert.rejects(b.click(4), /the user said no/);
+  } finally {
+    await b.close();
+  }
+});
+
 test("approvals reach the callback", { skip }, async () => {
   const asked = [];
   const b = await launch({

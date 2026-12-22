@@ -46,7 +46,9 @@ impl<B: Backend> Session<B> {
     pub async fn report(&mut self, what: &str) -> Result<String> {
         let snap = self.backend.snapshot(Mode::Full, self.max_chars).await?;
         let body = match &self.last {
-            Some(prev) if prev.url == snap.url => diff_snapshots(prev, &snap).unwrap_or_else(|| snap.render()),
+            Some(prev) if !snap.reset && prev.url == snap.url => {
+                diff_snapshots(prev, &snap).unwrap_or_else(|| snap.render())
+            }
             _ => snap.render(),
         };
         self.last = Some(snap);

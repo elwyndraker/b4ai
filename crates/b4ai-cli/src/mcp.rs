@@ -45,6 +45,14 @@ struct Client {
     can_ask: AtomicBool,
 }
 
+// Approval tasks may be cancelled by browser shutdown or recovery.
+struct PendingPrompt<'a>(&'a Client, &'a str);
+impl Drop for PendingPrompt<'_> {
+    fn drop(&mut self) {
+        self.0.pending.lock().unwrap().remove(self.1);
+    }
+}
+
 impl Client {
     async fn send(&self, msg: &Value) -> Result<()> {
         let mut out = self.out.lock().await;
@@ -58,9 +66,9 @@ impl Client {
         let id = format!("b4ai-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
         let (tx, rx) = oneshot::channel();
         self.pending.lock().unwrap().insert(id.clone(), tx);
+        let _prompt = PendingPrompt(self, &id);
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })).await?;
         let reply = tokio::time::timeout(timeout, rx).await;
-        self.pending.lock().unwrap().remove(&id);
         let reply = reply.context("no answer in time")?.context("client went away")?;
         if let Some(e) = reply.get("error") {
             return Err(anyhow!("client error: {e}"));
@@ -108,7 +116,7 @@ pub async fn run(mut args: BrowserArgs) -> Result<()> {
 
     // Reader: replies to our requests go to whoever is waiting for them;
     // everything else is queued for the main loop.
-    let (tx, mut rx) = mpsc::unbounded_channel::<Value>();
+    let (tx, mut rx) = mpsc::channel::<Value>(64);
     let reader_client = client.clone();
     tokio::spawn(async move {
         let mut lines = BufReader::new(tokio::io::stdin()).lines();
@@ -135,8 +143,19 @@ pub async fn run(mut args: BrowserArgs) -> Result<()> {
                 }
                 continue;
             }
-            if tx.send(msg).is_err() {
-                break;
+            // Never wait for a queue slot here. An approval reply for the
+            // running call may be next on stdin.
+            match tx.try_send(msg) {
+                Ok(()) => {}
+                Err(mpsc::error::TrySendError::Closed(_)) => break,
+                Err(mpsc::error::TrySendError::Full(msg)) => {
+                    if let Some(id) = msg.get("id") {
+                        let _ = reader_client
+                            .send(&json!({"jsonrpc":"2.0","id":id,
+                            "error":{"code":-32000,"message":"b4AI request queue full, request was not run"}}))
+                            .await;
+                    }
+                }
             }
         }
     });

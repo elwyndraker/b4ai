@@ -29,6 +29,18 @@ Options go after `mcp`, for example `["mcp", "--allow-domain", "example.com"]`. 
 
 If your app can ask you questions itself (MCP "elicitation"), the approval question appears there. Otherwise b4AI uses the command given with `--approve-cmd`, such as a desktop pop-up. If nobody can be asked, sensitive actions are refused.
 
+## Recover after a browser interruption
+
+Starting in 0.1.5, if b4AI reports that the browser disconnected, a page crashed or browser events were lost, call `browser_snapshot` with `mode` set to `full`. Use the element numbers from that new snapshot. b4AI withholds new browser actions until it has returned a full view.
+
+- After event loss, b4AI checks live tabs and frames without reloading the page.
+- After a page crash, it keeps surviving tabs and opens a blank tab if none remain.
+- After a browser disconnect, it restarts local Chrome or tries the same remote endpoint. Recovery starts in a blank tab. An interrupted temporary profile may lose its login state.
+
+**Check the outcome before repeating anything.** b4AI never automatically repeats the interrupted action. If a form submission or payment was in progress, check its status separately, even if the new tab is blank.
+
+If the MCP request queue fills up, b4AI returns an error for each rejected request. Those requests did not run. Wait for outstanding requests to finish before sending more.
+
 ## Tools
 
 | Tool | Does |

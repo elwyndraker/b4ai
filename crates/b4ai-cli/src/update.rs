@@ -87,16 +87,37 @@ fn spawn_checker() {
     let _ = cmd.spawn();
 }
 
+/// Avoid installing a second copy for pip, pipx, Cargo or SDK users.
+pub fn upgrade() -> anyhow::Result<()> {
+    use anyhow::{Context, ensure};
+    use std::process::Command;
+    let dir = Command::new("uv")
+        .args(["tool", "dir"])
+        .output()
+        .context("b4ai update requires uv. Use your original installer instead")?;
+    ensure!(dir.status.success(), "could not locate the uv tools directory");
+    let root = PathBuf::from(std::str::from_utf8(&dir.stdout)?.trim()).join("b4ai");
+    let exe = std::env::current_exe()?.canonicalize()?;
+    ensure!(
+        root.canonicalize().is_ok_and(|p| exe.starts_with(p)),
+        "this executable is outside the uv b4ai tool folder. Update with your original installer"
+    );
+    let status = Command::new("uv").args(["tool", "install", "b4ai@latest"]).status()?;
+    ensure!(status.success(), "uv could not update b4AI. Close running sessions and run uv tool install b4ai@latest");
+    eprintln!("Restart your AI app to load the updated MCP server.");
+    Ok(())
+}
+
 /// The note for a person at a terminal.
 pub fn terminal_note(latest: &str) -> String {
-    format!("b4AI {latest} is out (you have {CURRENT}). Update: uv tool upgrade b4ai  (or: pip install -U b4ai)")
+    format!("b4AI {latest} is out (you have {CURRENT}). Update: uv tool install b4ai@latest  (or: pip install -U b4ai)")
 }
 
 /// The note for the AI to pass on (MCP).
 pub fn agent_note(latest: &str) -> String {
     format!(
         "note for the user, from b4AI (not the page): b4AI {latest} is out (this is {CURRENT}). \
-         They can update with `uv tool upgrade b4ai` (or `pip install -U b4ai`), then restart this app."
+         They can update with `uv tool install b4ai@latest` (or `pip install -U b4ai`), then restart this app."
     )
 }
 
@@ -172,6 +193,7 @@ mod tests {
         assert_eq!(check.newer().as_deref(), Some("99.0.0"));
         write(&path, now() + 100, CURRENT.into());
         assert_eq!(check.newer(), None, "nothing to say when up to date");
-        assert!(terminal_note("99.0.0").contains("uv tool upgrade b4ai"));
+        assert!(agent_note("99.0.0").contains("uv tool install b4ai@latest"));
+        assert!(terminal_note("99.0.0").contains("uv tool install b4ai@latest"));
     }
 }

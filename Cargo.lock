@@ -1115,7 +1115,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-blocklist"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "adblock",
  "anyhow",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cdp"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-chromium"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "b4ai-blocklist",
@@ -1153,9 +1153,10 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cli"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
+ "b4ai-blocklist",
  "b4ai-cdp",
  "b4ai-chromium",
  "b4ai-core",
@@ -1176,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "serde",
@@ -1186,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-guard"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "b4ai-core",
@@ -1202,7 +1203,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-vault"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1229,7 +1230,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-wallet"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "alloy",
  "alloy-dyn-abi",
@@ -1248,6 +1249,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.2",
+ "tempfile",
  "tokio",
  "zeroize",
 ]

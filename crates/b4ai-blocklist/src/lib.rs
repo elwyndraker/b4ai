@@ -138,6 +138,18 @@ impl Blocker {
     }
 }
 
+/// Count readable, fresh local filter lists without fetching or writing anything.
+pub fn cached_lists() -> Result<usize> {
+    let dir = cache_dir()?;
+    Ok(LISTS
+        .iter()
+        .filter(|(name, _)| {
+            let path = dir.join(name);
+            is_fresh(&path) && path.is_file() && std::fs::File::open(path).is_ok()
+        })
+        .count())
+}
+
 fn cache_dir() -> Result<PathBuf> {
     if let Some(dir) = std::env::var_os("B4AI_CACHE_DIR") {
         return Ok(PathBuf::from(dir).join("filters"));

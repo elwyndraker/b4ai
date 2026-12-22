@@ -121,6 +121,9 @@ impl std::str::FromStr for Mode {
 /// A compact, text-only view of a page.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Snapshot {
+    /// A new browser or frame tree must never be compared with the old one.
+    #[serde(skip)]
+    pub reset: bool,
     pub url: String,
     pub title: String,
     /// One line per text block or interactive element.
