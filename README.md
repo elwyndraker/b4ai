@@ -1,10 +1,57 @@
-# b4AI: Browser for AI
+<p align="center">
+  <a href="https://b4ai.xyz"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+    <img src=".github/assets/logo-light.svg" alt="b4AI logo" height="170">
+  </picture></a>
+</p>
+<h1 align="center">b4AI: Browser for AI</h1>
+<p align="center">
+<strong>A headless browser built for AI agents.</strong><br>
+Pages as compact text. Only what changed after each action.<br>
+A person approves anything sensitive.
+</p>
 
-**A headless browser built for AI agents.** Pages come back as compact text with numbered elements, only the changes
-come back after each action, and a person approves anything sensitive.
+<div align="center">
 
-[Website](https://b4ai.xyz) · [Docs](https://docs.b4ai.xyz) · [Install](#install) · [Security](SECURITY.md) ·
-[License](#license)
+[![License](https://img.shields.io/github/license/elwyndraker/b4ai)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/b4ai)](https://pypi.org/project/b4ai/)
+[![CI](https://img.shields.io/github/actions/workflow/status/elwyndraker/b4ai/ci.yml?branch=main&label=CI)](https://github.com/elwyndraker/b4ai/actions/workflows/ci.yml)
+[![Follow on X](https://img.shields.io/badge/follow-%40heil__kaizen-000000?logo=x)](https://x.com/heil_kaizen)
+
+[Website](https://b4ai.xyz) · [Docs](https://docs.b4ai.xyz) · [Install](#install) · [Security](SECURITY.md)
+
+</div>
+<div align="center">
+  <a href="bench/results-2026-11-30-phase1.md"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/tokens-dark.svg">
+    <img src=".github/assets/tokens-light.svg" alt="Tokens to read 10 real pages: Playwright MCP 213,802, b4AI full 41,076, b4AI act 14,848" width="350">
+  </picture></a>
+  &emsp;
+  <a href="bench/results-2026-12-03-obscura.md"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/memory-dark.svg">
+    <img src=".github/assets/memory-light.svg" alt="Peak memory over a 10-site run: Playwright MCP 784 MB, b4AI 491 MB" width="350">
+  </picture></a>
+</div>
+
+## Benchmarks
+
+Tokens to read 10 real sites, against the real Playwright MCP ([details](bench/results-2026-11-30-phase1.md)):
+
+| | total tokens | compared with Playwright MCP |
+|---|---:|---:|
+| raw HTML | 2,126,005 | |
+| Playwright MCP | 213,802 | 1x |
+| b4AI `full` | 41,076 | 5.2x fewer |
+| b4AI `act` | 14,848 | 14.4x fewer (median per page: about 7x) |
+
+Peak memory over a run of the same 10 sites was 491 MB, against 784 MB for Playwright MCP
+([details](bench/results-2026-12-03-obscura.md), one run). b4AI waits longer for pages to settle, so Playwright
+MCP was faster on every page timed in that run.
+
+> **Status: early (0.1).** b4AI is tested most on Linux. Ready-made builds for macOS and Windows are new: please
+> [report problems](https://github.com/elwyndraker/b4ai/issues).
+
+## What an agent sees
 
 ```
 url: https://github.com/login
@@ -28,20 +75,6 @@ changes on this page:
 - Cart: 0 items
 + Cart: 1 items
 ```
-
-> **Status: early (0.1).** b4AI is tested most on Linux. Ready-made builds for macOS and Windows are new: please
-> [report problems](https://github.com/elwyndraker/b4ai/issues).
-
-## Why
-
-Across 10 real sites, against the real Playwright MCP ([details](bench/results-2026-11-30-phase1.md)):
-
-| | total tokens | compared with Playwright MCP |
-|---|---:|---:|
-| raw HTML | 2,126,005 | |
-| Playwright MCP | 213,802 | 1x |
-| b4AI `full` | 41,076 | 5.2x fewer |
-| b4AI `act` | 14,848 | 14.4x fewer (median per page: about 7x) |
 
 ## Features
 
