@@ -9,7 +9,7 @@ b4ai [OPTIONS] <COMMAND>
 
 ## Commands
 
-Items marked 0.2.0+ aren't released yet. To try them now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+Items marked 0.2.0+ need that version or newer. See [upgrade b4AI](/upgrade/).
 
 | Command | Does |
 |---|---|

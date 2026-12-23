@@ -6,9 +6,7 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
-## Next: 0.2.0, repeat tasks, sessions and a built-in agent
-
-Not released yet. The code is on [GitHub](https://github.com/elwyndraker/b4ai).
+## 2026-12-23: 0.2.0, repeat tasks, sessions and a built-in agent
 
 - **Repeat a task without an AI.** Save the steps of a session, then run them again with `b4ai run my-task`, with no tokens spent. Passwords and card numbers are never saved.
 - **Separate sessions for several agents.** `b4ai mcp --port 8080` gives each one its own cookies, tabs and approvals in one shared browser. Four sessions took 513 MB, against about 745 MB for four separate browsers.

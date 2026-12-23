@@ -28,7 +28,7 @@ Options go after `mcp`, for example `["mcp", "--allow-domain", "example.com"]`. 
 ## Several agents at once (HTTP)
 
 :::note
-This is part of 0.2.0, which isn't released yet. To try it now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+This needs b4AI 0.2.0 or newer. See [upgrade b4AI](/upgrade/).
 :::
 
 ```sh
@@ -59,7 +59,7 @@ If the MCP request queue fills up, b4AI returns an error for each rejected reque
 
 ## Tools
 
-Tools marked 0.2.0+ aren't released yet.
+Tools marked 0.2.0+ need that version or newer.
 
 | Tool | Does |
 |---|---|

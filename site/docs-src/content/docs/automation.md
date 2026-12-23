@@ -4,7 +4,7 @@ description: Repeat a task without an AI, give a task to the built-in agent, and
 ---
 
 :::note
-Everything on this page is part of 0.2.0, which isn't released yet. To try it now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+Everything on this page needs b4AI 0.2.0 or newer. See [upgrade b4AI](/upgrade/).
 :::
 
 ## Repeat a task without an AI

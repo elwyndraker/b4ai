@@ -48,7 +48,7 @@ Peak memory over a run of the same 10 sites was 491 MB, against 784 MB for Playw
 ([details](bench/results-2026-12-03-obscura.md), one run). b4AI waits longer for pages to settle, so Playwright
 MCP was faster on every page timed in that run.
 
-> **Status: early (0.1).** b4AI is tested most on Linux. Ready-made builds for macOS and Windows are new: please
+> **Status: early (0.2).** b4AI is tested most on Linux. Ready-made builds for macOS and Windows are new: please
 > [report problems](https://github.com/elwyndraker/b4ai/issues).
 
 ## What an agent sees
@@ -88,7 +88,7 @@ changes on this page:
 **Acting**
 - Navigate, click, type, choose from dropdowns, upload files, press keys, scroll, go back and forward, take screenshots (at phone, tablet or desktop size, or the whole page).
 
-**Automating** (coming in 0.2.0; [build from source](#install) to try it now)
+**Automating** (new in 0.2.0)
 - **Repeat a task without an AI:** save a session's steps and run them again with `b4ai run`, with no tokens spent.
 - **Separate sessions:** `b4ai mcp --port 8080` gives every agent its own cookies, tabs and approvals in one shared
   browser. Four sessions took 513 MB, against about 745 MB for four separate browsers.
