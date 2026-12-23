@@ -1,0 +1,19 @@
+<!doctype html>
+<title>Multi-step interaction</title>
+<label>Name <input id="name"></label>
+<button id="start">Start</button>
+<button id="next" disabled>Continue</button>
+<button onclick="location.hash='new'">Change URL</button>
+<button onclick="document.querySelector('#start').remove()">Refresh controls</button>
+<button onclick="document.querySelector('#start').textContent='Different action'">Rename button</button>
+<p id="spinner">Waiting</p>
+<p id="result" hidden></p>
+<script>
+  document.querySelector('#start').onclick = () => setTimeout(() => {
+    document.querySelector('#spinner').remove();
+    const output = document.querySelector('#result');
+    output.textContent = 'Hello ' + document.querySelector('#name').value;
+    output.hidden = false;
+    document.querySelector('#next').disabled = false;
+  }, 1000);
+</script>

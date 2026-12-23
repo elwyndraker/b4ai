@@ -229,6 +229,33 @@ impl ChromiumBackend {
         Ok(())
     }
 
+    /// Poll a fixed predicate, with the deadline covering CDP calls as well as sleeps.
+    pub async fn wait_for(&mut self, kind: &str, value: &str, timeout_ms: u64) -> Result<()> {
+        anyhow::ensure!(
+            matches!(kind, "visible" | "hidden" | "enabled" | "url" | "text"),
+            "expected visible, hidden, enabled, url or text"
+        );
+        anyhow::ensure!(!value.trim().is_empty() && value.len() <= 4096, "wait value must be 1 to 4096 bytes");
+        anyhow::ensure!((1..=60_000).contains(&timeout_ms), "timeout_ms must be 1 to 60000");
+        self.before_action().await?;
+        let expr = format!("__b4ai.matchesWait({}, {})", json!(kind), json!(value));
+        tokio::time::timeout(Duration::from_millis(timeout_ms), async {
+            loop {
+                self.ensure_current()?;
+                let result = self.eval(&expr).await?;
+                if result == "invalid" {
+                    bail!("invalid CSS selector");
+                }
+                if result == true {
+                    return Ok(());
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .with_context(|| format!("timed out after {timeout_ms} ms waiting for {kind}. Check the current snapshot"))?
+    }
+
     /// Top-level session of the current tab, opening a tab if none is left.
     async fn top(&self) -> Result<String> {
         if let Some(t) = self.shared.lock().unwrap().current_tab() {
@@ -848,6 +875,23 @@ impl ChromiumBackend {
 }
 
 impl Backend for ChromiumBackend {
+    async fn batch_context(&mut self, action: Option<&Action>) -> Result<String> {
+        self.before_action().await?;
+        let sid = self.top().await?;
+        if let Some(Action::Type { id, .. } | Action::Click { id } | Action::Select { id, .. }) = action {
+            let frame = self.frame_for(*id)?;
+            if self.eval_in(&frame, &format!("__b4ai.batchTarget({id})")).await? != true {
+                bail!("target changed, disappeared or is disabled. Take a fresh snapshot");
+            }
+        }
+        let tree = self.conn.call(Some(&sid), "Page.getFrameTree", json!({})).await?;
+        let root = &tree["frameTree"]["frame"];
+        let loader = root["loaderId"].as_str().context("missing document identity")?;
+        let url = self.eval("location.href").await?;
+        self.ensure_current()?;
+        Ok(json!([sid, loader, url]).to_string())
+    }
+
     async fn perform(&mut self, action: &Action) -> Result<()> {
         self.before_action().await?;
         let settle = |secs| Duration::from_secs(secs);
@@ -1001,8 +1045,26 @@ impl Backend for ChromiumBackend {
             self.handle_consent().await;
         }
         let top = self.top_frame().await?;
+        let mut selected = None;
+        let mode = if mode == Mode::Auto {
+            let choice = self.eval_in(&top, "__b4ai.chooseMode()").await?;
+            let choice = choice.as_str().unwrap_or("full");
+            if choice == "visual" {
+                selected = Some("auto: visual page. Request a screenshot for visual details.".to_owned());
+                Mode::Full
+            } else {
+                selected = Some(format!("auto: {choice}"));
+                choice.parse()?
+            }
+        } else {
+            mode
+        };
         if mode == Mode::Extract {
-            return self.extract(&top, max_chars).await;
+            let mut snap = self.extract(&top, max_chars).await?;
+            if let Some(note) = selected {
+                snap.notices.push(note);
+            }
+            return Ok(snap);
         }
         let hidden = self.apply_hiding(&top).await;
         let part = self.snapshot_frame(&top, mode, max_chars, 0).await?;
@@ -1016,6 +1078,7 @@ impl Backend for ChromiumBackend {
             (notices, blocked)
         };
         notices.extend(part.notices);
+        notices.extend(selected);
         let tabs = self.tab_list().await;
         self.ensure_current()?;
         let reset = self.recovery.is_some();

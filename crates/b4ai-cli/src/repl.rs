@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::BrowserArgs;
 
-const HELP: &str = "\
+pub(crate) const HELP: &str = "\
 commands:
   go <url>              open a page
   click <n>             click element [n]
@@ -25,7 +25,11 @@ commands:
                         (b4ai logins add); asks first
   tab <n>               switch to tab n
   closetab [n]          close tab n (default: this one)
-  snap [full|act|read|extract]  full snapshot (extract: tables and lists as JSON)
+  snap [auto|full|act|read|extract]  set the view for this session
+  wait <visible|hidden|enabled> <CSS selector>  wait up to 10 seconds
+  wait <text|url> <substring>                  wait for text or URL
+  batch [{\"type\":\"click\",\"id\":1},{\"type\":\"press\",\"key\":\"Tab\"}]
+                        up to 10 click, type, select, press or scroll steps
   shot [phone|tablet|desktop|WIDTH] [full] [file.jpg]
                         save a screenshot (full: the whole page)
   quit";
@@ -60,9 +64,25 @@ pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
                 Err(e) => Err(e),
             },
             "snap" => match rest.parse::<Mode>() {
-                Ok(m) => s.observe(m).await,
+                Ok(m) => {
+                    let out = s.observe(m).await;
+                    if out.is_ok() {
+                        s.session.set_mode(m);
+                    }
+                    out
+                }
                 Err(e) => Err(e),
             },
+            "wait" => {
+                let (kind, value) = rest.split_once(' ').unwrap_or((rest, ""));
+                crate::mcp::wait(&mut s, kind, value, 10_000).await
+            }
+            "batch" => {
+                match serde_json::from_str(rest).map_err(anyhow::Error::from).and_then(crate::mcp::batch_actions) {
+                    Ok(steps) => s.batch(&steps).await,
+                    Err(e) => Err(e),
+                }
+            }
             "shot" => match shot_args(rest) {
                 Ok((opts, file)) => match s.session.backend.screenshot(&opts).await {
                     Ok(shots) => save_shots(&file, &shots),

@@ -72,6 +72,23 @@ test("browse and act", { skip }, async () => {
   }
 });
 
+test("auto views, guarded batches and targeted waits", { skip }, async () => {
+  const b = await launch();
+  try {
+    assert.match(await b.goto(`${base}/steps.html`, "auto"), /auto: act/);
+    assert.match(await b.batch([{ type: "type", id: 1, text: "Iris" }, { type: "click", id: 2 }]), /batch completed 2 steps/);
+    await b.waitFor("enabled", "#next");
+    await b.waitFor("text", "Hello Iris");
+    await assert.rejects(b.waitFor("url", "missing", 150), /timed out/);
+    await assert.rejects(b.batch([{ type: "click", id: 4 }, { type: "invalid" }]), /invalid batch step 2/);
+    assert.doesNotMatch(await b.snapshot(), /#new/);
+    await assert.rejects(b.batch([]), /1 to 10/);
+    assert.match(await b.goto(`${base}/extract.html`, "auto"), /auto: extract/);
+  } finally {
+    await b.close();
+  }
+});
+
 test("approval time is separate from the action timeout", { skip }, async () => {
   const b = await launch({
     approve: async () => {

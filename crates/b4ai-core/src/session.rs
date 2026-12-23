@@ -11,11 +11,21 @@ pub struct Session<B: Backend> {
     pub backend: B,
     pub max_chars: usize,
     last: Option<Snapshot>,
+    mode: Mode,
+    last_mode: Mode,
 }
 
 impl<B: Backend> Session<B> {
     pub fn new(backend: B) -> Self {
-        Self { backend, max_chars: DEFAULT_MAX_CHARS, last: None }
+        Self { backend, max_chars: DEFAULT_MAX_CHARS, last: None, mode: Mode::Full, last_mode: Mode::Full }
+    }
+
+    /// Preferred representation for subsequent action reports.
+    pub fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
+    }
+    pub fn mode(&self) -> Mode {
+        self.mode
     }
 
     /// URL of the page as of the last snapshot.
@@ -28,7 +38,8 @@ impl<B: Backend> Session<B> {
     pub async fn observe(&mut self, mode: Mode) -> Result<String> {
         let snap = self.backend.snapshot(mode, self.max_chars).await?;
         let out = snap.render();
-        if mode == Mode::Full {
+        if mode == Mode::Full || mode == self.mode {
+            self.last_mode = mode;
             self.last = Some(snap);
         }
         Ok(out)
@@ -44,13 +55,20 @@ impl<B: Backend> Session<B> {
     /// After something was done to the page (by `act`, or by several steps
     /// done straight on the backend): `what`, then what changed.
     pub async fn report(&mut self, what: &str) -> Result<String> {
-        let snap = self.backend.snapshot(Mode::Full, self.max_chars).await?;
+        let snap = self.backend.snapshot(self.mode, self.max_chars).await?;
         let body = match &self.last {
-            Some(prev) if !snap.reset && prev.url == snap.url => {
+            Some(prev)
+                if self.last_mode == self.mode
+                    && snap.summary.is_none()
+                    && prev.summary.is_none()
+                    && !snap.reset
+                    && prev.url == snap.url =>
+            {
                 diff_snapshots(prev, &snap).unwrap_or_else(|| snap.render())
             }
             _ => snap.render(),
         };
+        self.last_mode = self.mode;
         self.last = Some(snap);
         Ok(format!("{what}\n{body}"))
     }

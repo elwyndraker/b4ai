@@ -171,8 +171,8 @@
   }
   function idFor(el, role, name) {
     let id = ab.ids.get(el);
-    if (id && ab.byId.has(id)) return id;
     const fp = role + '|' + name;
+    if (id && ab.byId.has(id)) { ab.fps.set(id, fp); return id; }
     // If the page re-rendered an element we already numbered, reuse its id.
     const ghosts = ab.ghosts.get(fp);
     id = ghosts && ghosts.length ? ghosts.shift() : ab.nextId++;
@@ -541,6 +541,44 @@
   const ITEM_TYPES = /^(Product|Offer|AggregateOffer|AggregateRating|Review|Article|NewsArticle|BlogPosting|Recipe|Event|Place|LocalBusiness|Organization|Person|JobPosting|Book|Movie|Course|SoftwareApplication|FAQPage|Question|Answer|HowTo|BreadcrumbList|ItemList|ListItem|VideoObject|Hotel|Restaurant|Flight|Vehicle)$/;
   const text = (el, n) => cut(clean(el.innerText || el.textContent), n);
   const shown = (el) => visible(el) && !hiddenReason(el);
+
+  // Keep this decision local. Never send an image without a screenshot request.
+  ab.chooseMode = () => {
+    hiddenCache = new WeakMap();
+    bgCache = new WeakMap();
+    const root = document.querySelector('main, [role=main]') || document.body;
+    if (!root) return 'full';
+    const any = (selector) => Array.from(root.querySelectorAll(selector)).some(shown);
+    if (any('input:not([type=hidden]):not([type=search]),textarea,select,[contenteditable=true],[role=textbox]')) return 'act';
+    if (any('table,[role=table],[role=grid]') && extractTables().length) return 'extract';
+    const article = root.matches('article') ? root : root.querySelector('article');
+    if (article && shown(article) && article.innerText.length >= 400) return 'read';
+    if (any('a[href], [role=listitem], .card, li') && extractLists().length) return 'extract';
+    const length = root.innerText.trim().length;
+    if (length < 100 && any('canvas,video')) return 'visual';
+    if (length > 1000 && !any('button,[role=button]')) return 'read';
+    if (any('button,[role=button]')) return 'act';
+    return 'full';
+  };
+
+  const enabled = el => !el.matches(':disabled') && !el.closest('[inert],[aria-disabled=true]');
+  ab.batchTarget = id => {
+    const el = ab.get(id);
+    const role = interactiveRole(el, getComputedStyle(el));
+    return visible(el) && enabled(el) && ab.fps.get(id) === role + '|' + nameOf(el);
+  };
+
+  ab.matchesWait = (kind, value) => {
+    if (kind === 'url') return location.href.includes(value);
+    if (kind === 'text') return !!document.body && document.body.innerText.includes(value);
+    hiddenCache = new WeakMap();
+    bgCache = new WeakMap();
+    let matches;
+    try { matches = document.querySelectorAll(value); } catch { return 'invalid'; }
+    const found = Array.from(matches).some(el => visible(el) && el.getClientRects().length &&
+      (kind !== 'enabled' || enabled(el)));
+    return kind === 'hidden' ? !found : found;
+  };
 
   function extractTables() {
     const out = [];

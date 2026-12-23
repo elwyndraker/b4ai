@@ -85,6 +85,8 @@ pub enum Mode {
     /// Page text plus numbered interactive elements, in reading order.
     #[default]
     Full,
+    /// Choose a compact view from the current document.
+    Auto,
     /// Only headings and interactive elements: the cheapest way to act.
     Act,
     /// Only the main content as plain text, no element numbers.
@@ -97,6 +99,7 @@ pub enum Mode {
 impl Mode {
     pub fn as_str(self) -> &'static str {
         match self {
+            Mode::Auto => "auto",
             Mode::Full => "full",
             Mode::Act => "act",
             Mode::Read => "read",
@@ -110,10 +113,11 @@ impl std::str::FromStr for Mode {
     fn from_str(s: &str) -> Result<Self> {
         match s {
             "full" | "" => Ok(Mode::Full),
+            "auto" => Ok(Mode::Auto),
             "act" => Ok(Mode::Act),
             "read" => Ok(Mode::Read),
             "extract" => Ok(Mode::Extract),
-            other => anyhow::bail!("unknown mode '{other}' (use full, act, read or extract)"),
+            other => anyhow::bail!("unknown mode '{other}' (use auto, full, act, read or extract)"),
         }
     }
 }
@@ -273,6 +277,10 @@ pub fn file_name(path: &str) -> String {
 /// today; lighter engines plug in here later.
 #[allow(async_fn_in_trait)]
 pub trait Backend {
+    /// Identity of the live tab, document and URL. Batches cannot cross this boundary.
+    async fn batch_context(&mut self, _action: Option<&Action>) -> Result<String> {
+        anyhow::bail!("this backend does not support batches")
+    }
     async fn perform(&mut self, action: &Action) -> Result<()>;
     /// Describe what `action` would touch, without doing it.
     async fn inspect(&mut self, action: &Action) -> Result<ActionFacts>;

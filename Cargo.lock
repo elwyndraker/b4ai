@@ -1115,7 +1115,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-blocklist"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "adblock",
  "anyhow",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cdp"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-chromium"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "b4ai-blocklist",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-cli"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "b4ai-blocklist",
@@ -1167,6 +1167,7 @@ dependencies = [
  "clap",
  "reqwest",
  "rpassword",
+ "serde",
  "serde_json",
  "tempfile",
  "tiktoken-rs",
@@ -1177,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-core"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -1187,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-guard"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "b4ai-core",
@@ -1203,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-vault"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1230,7 +1231,7 @@ dependencies = [
 
 [[package]]
 name = "b4ai-wallet"
-version = "0.1.5"
+version = "0.2.0"
 dependencies = [
  "alloy",
  "alloy-dyn-abi",

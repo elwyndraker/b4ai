@@ -85,6 +85,10 @@ impl Guard {
     /// Decide whether `action` may go ahead. Returns a note for the agent
     /// when a human approved it, and an error when it is not allowed.
     pub async fn check(&mut self, action: &Action, facts: &ActionFacts) -> Result<Option<String>> {
+        self.check_step(action, facts, false).await
+    }
+
+    async fn check_step(&mut self, action: &Action, facts: &ActionFacts, batch: bool) -> Result<Option<String>> {
         let site = host_of(&facts.page_url).unwrap_or_default();
         let destination = match action {
             Action::Navigate { url } => Some(normalize_url(url)),
@@ -104,6 +108,10 @@ impl Guard {
         }
 
         let kinds = policy::classify(action, facts, &self.visited, &self.policy.domains);
+        if batch && kinds.iter().any(|kind| self.policy.approval.ask.contains(kind)) {
+            self.log(action, &site, "blocked", "approval needed outside batch");
+            bail!("approval required. Request this action separately for review");
+        }
         let labels = kinds.iter().map(|k| k.label()).collect::<Vec<_>>().join(", ");
         let summary = summarize(action, facts, &labels);
         self.ask(kinds, &summary, &site, &log_action(action)).await
@@ -219,6 +227,61 @@ impl<B: Backend> Guarded<B> {
             out = format!("{note}\n{out}");
         }
         Ok(out)
+    }
+
+    /// Each step goes through the normal policy and audit checks. Only the
+    /// final page is rendered. Earlier successful actions are never rolled back.
+    pub async fn batch(&mut self, actions: &[Action]) -> Result<String> {
+        anyhow::ensure!((1..=10).contains(&actions.len()), "a batch requires 1 to 10 actions");
+        anyhow::ensure!(
+            actions.iter().all(|a| matches!(
+                a,
+                Action::Click { .. }
+                    | Action::Type { .. }
+                    | Action::Select { .. }
+                    | Action::Press { .. }
+                    | Action::Scroll { .. }
+            )),
+            "unsupported batch action"
+        );
+        let context = self.session.backend.batch_context(None).await?;
+        for (i, action) in actions.iter().enumerate() {
+            let checked = async {
+                let facts = self.session.backend.inspect(action).await?;
+                anyhow::ensure!(
+                    self.session.backend.batch_context(Some(action)).await? == context,
+                    "page or tab changed. Take a fresh snapshot"
+                );
+                self.guard.check_step(action, &facts, true).await?;
+                Ok::<_, anyhow::Error>(host_of(&facts.page_url).unwrap_or_default())
+            }
+            .await;
+            let site = checked.map_err(|e| {
+                anyhow::anyhow!(
+                    "batch stopped before step {} ({i} completed): {}",
+                    i + 1,
+                    self.guard.filter(&e.to_string())
+                )
+            })?;
+            if let Err(e) = self.session.backend.perform(action).await {
+                self.guard.log(action, &site, "failed", "batch step interrupted");
+                bail!(
+                    "batch stopped during step {} ({i} earlier steps completed). Check the outcome before retrying. {}",
+                    i + 1,
+                    self.guard.filter(&e.to_string())
+                );
+            }
+            self.guard.log(action, &site, "done", "");
+        }
+        let out = self
+            .session
+            .report(&format!("batch completed {} steps", actions.len()))
+            .await
+            .map_err(|e| anyhow::anyhow!("batch actions completed but snapshot failed. Do not replay. {e}"))?;
+        if let Some(url) = self.session.current_url() {
+            self.guard.visited(url);
+        }
+        Ok(self.guard.filter(&out))
     }
 
     pub async fn observe(&mut self, mode: Mode) -> Result<String> {

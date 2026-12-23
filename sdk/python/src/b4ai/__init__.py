@@ -26,7 +26,7 @@ import time
 from typing import Any, Callable, Iterable, Optional
 
 __all__ = ["Browser", "BrowserError", "Approval", "find_binary"]
-__version__ = "0.1.5"
+__version__ = "0.2.0"
 
 PROTOCOL_VERSION = "2025-06-18"
 
@@ -175,12 +175,20 @@ class Browser:
 
     # Browsing -------------------------------------------------------------
 
-    def goto(self, url: str) -> str:
+    def goto(self, url: str, mode: Optional[str] = None) -> str:
         """Open a URL; returns the page as compact text with numbered elements."""
-        return self.call("browser_navigate", {"url": url})
+        return self.call("browser_navigate", {"url": url, **({"mode": mode} if mode is not None else {})})
+
+    def batch(self, actions: Iterable[dict]) -> str:
+        """Run 1-10 steps on the current document. Completed steps persist on failure."""
+        return self.call("browser_batch", {"actions": list(actions)})
+
+    def wait_for(self, condition: str, value: str, timeout_ms: int = 10_000) -> str:
+        """Wait for visible/hidden/enabled CSS, visible text or a URL substring."""
+        return self.call("browser_wait", {"condition": condition, "value": value, "timeout_ms": timeout_ms})
 
     def snapshot(self, mode: str = "full") -> str:
-        """The whole current page. mode: "full", "act" (cheapest), "read" or "extract"."""
+        """Set the view for this session. mode: "auto", "full", "act" (cheapest), "read" or "extract"."""
         return self.call("browser_snapshot", {"mode": mode})
 
     def extract(self) -> dict:

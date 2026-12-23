@@ -70,6 +70,45 @@ class BrowserTest(unittest.TestCase):
         except BrowserError as e:
             self.skipTest(f"could not start b4ai: {e}")
 
+    def test_auto_batch_and_conditions(self):
+        with self.browser() as b:
+            self.assertIn("auto: act", b.goto(f"{self.base}/steps.html", mode="auto"))
+            result = b.batch([{"type": "type", "id": 1, "text": "Luna"}, {"type": "click", "id": 2}])
+            self.assertIn("batch completed 2 steps", result)
+            self.assertIn("auto: act", result)
+            b.wait_for("enabled", "#next")
+            b.wait_for("visible", "#result")
+            b.wait_for("hidden", "#spinner")
+            b.wait_for("text", "Hello Luna")
+            b.wait_for("url", "steps.html")
+            with self.assertRaisesRegex(BrowserError, "timed out"):
+                b.wait_for("visible", "#missing", 150)
+            with self.assertRaisesRegex(BrowserError, "invalid CSS"):
+                b.wait_for("visible", "[")
+            self.assertIn("Hello Luna", b.snapshot("full"))
+            self.assertIn("auto: extract", b.goto(f"{self.base}/extract.html", "auto"))
+
+    def test_batch_stops_before_approval_and_on_navigation(self):
+        asked = []
+        def never(prompt):
+            asked.append(prompt)
+            return False
+        with self.browser(approve=never) as b:
+            b.goto(f"{self.base}/safety.html")
+            with self.assertRaisesRegex(BrowserError, "approval required"):
+                b.batch([{"type": "click", "id": 4}])
+            self.assertEqual(asked, [])
+            self.assertNotIn("Account deleted", b.snapshot())
+            b.goto(f"{self.base}/steps.html")
+            with self.assertRaisesRegex(BrowserError, "before step 2"):
+                b.batch([{"type": "click", "id": 4}, {"type": "click", "id": 2}])
+            self.assertIn("#new", b.snapshot())
+            with self.assertRaisesRegex(BrowserError, "target changed"):
+                b.batch([{"type": "click", "id": 6}, {"type": "click", "id": 2}])
+            b.snapshot()
+            with self.assertRaisesRegex(BrowserError, "before step 2"):
+                b.batch([{"type": "click", "id": 5}, {"type": "click", "id": 2}])
+
     def test_browse_and_act(self):
         with self.browser() as b:
             page = b.goto(f"{self.base}/shop.html")

@@ -19,6 +19,15 @@ import { delimiter, join, resolve } from "node:path";
 import { downloadedBinary, ensureBinary, VERSION } from "./install.js";
 
 export { VERSION };
+
+export type SnapshotMode = "auto" | "full" | "act" | "read" | "extract";
+export type WaitCondition = "visible" | "hidden" | "enabled" | "text" | "url";
+export type BatchStep =
+  | { type: "click"; id: number }
+  | { type: "type"; id: number; text: string; submit?: boolean }
+  | { type: "select"; id: number; value: string }
+  | { type: "press"; key: string }
+  | { type: "scroll"; direction: "up" | "down" | "top" | "bottom" };
 const PROTOCOL_VERSION = "2025-06-18";
 
 /** A browser action failed, was blocked, or was refused by a person. */
@@ -223,11 +232,19 @@ export class Browser {
   // Browsing ---------------------------------------------------------------
 
   /** Open a URL; returns the page as compact text with numbered elements. */
-  goto(url: string): Promise<string> {
-    return this.call("browser_navigate", { url });
+  goto(url: string, mode?: SnapshotMode): Promise<string> {
+    return this.call("browser_navigate", { url, mode });
   }
-  /** The whole current page. mode: "full", "act" (cheapest), "read" or "extract". */
-  snapshot(mode: "full" | "act" | "read" | "extract" = "full"): Promise<string> {
+  /** Run 1-10 steps. Earlier steps persist if the batch stops. */
+  batch(actions: readonly BatchStep[]): Promise<string> {
+    return this.call("browser_batch", { actions });
+  }
+  /** Match a CSS selector or a literal text or URL substring. */
+  waitFor(condition: WaitCondition, value: string, timeoutMs = 10_000): Promise<string> {
+    return this.call("browser_wait", { condition, value, timeout_ms: timeoutMs });
+  }
+  /** Choose the current view and subsequent action reports. */
+  snapshot(mode: SnapshotMode = "full"): Promise<string> {
     return this.call("browser_snapshot", { mode });
   }
   /**

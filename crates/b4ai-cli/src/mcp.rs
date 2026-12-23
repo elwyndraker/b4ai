@@ -246,9 +246,27 @@ impl Server {
 
     async fn run_tool(&mut self, name: &str, args: &Value) -> Result<Vec<Value>> {
         let action = match name {
+            "browser_batch" => {
+                let actions = batch_actions(args["actions"].clone())?;
+                let out = self.session().await?.batch(&actions).await?;
+                return Ok(vec![text(wrap_page(&out))]);
+            }
+            "browser_wait" => {
+                let kind = str_arg(args, "condition")?;
+                let value = str_arg(args, "value")?;
+                let timeout = args
+                    .get("timeout_ms")
+                    .map(|t| t.as_u64().context("timeout_ms must be an integer"))
+                    .transpose()?
+                    .unwrap_or(10_000);
+                let out = wait(self.session().await?, &kind, &value, timeout).await?;
+                return Ok(vec![text(wrap_page(&out))]);
+            }
             "browser_snapshot" => {
                 let mode: Mode = args["mode"].as_str().unwrap_or("full").parse()?;
-                let out = self.session().await?.observe(mode).await?;
+                let session = self.session().await?;
+                let out = session.observe(mode).await?;
+                session.session.set_mode(mode);
                 return Ok(vec![text(wrap_page(&out))]);
             }
             "browser_console" | "browser_requests" => {
@@ -309,7 +327,14 @@ impl Server {
                 };
                 return Ok(vec![text(out)]);
             }
-            "browser_navigate" => Action::Navigate { url: str_arg(args, "url")? },
+            "browser_navigate" => {
+                let url = str_arg(args, "url")?;
+                if let Some(mode) = args.get("mode") {
+                    let mode = mode.as_str().context("expected a snapshot mode")?.parse()?;
+                    self.session().await?.session.set_mode(mode);
+                }
+                Action::Navigate { url }
+            }
             "browser_click" => Action::Click { id: id_arg(args)? },
             "browser_type" => Action::Type {
                 id: id_arg(args)?,
@@ -379,14 +404,76 @@ fn id_arg(args: &Value) -> Result<u32> {
         .ok_or_else(|| anyhow!("missing element number 'id'"))
 }
 
-fn tools() -> Value {
+pub(crate) async fn wait(
+    s: &mut Guarded<ChromiumBackend>,
+    condition: &str,
+    value: &str,
+    timeout: u64,
+) -> Result<String> {
+    s.session.backend.wait_for(condition, value, timeout).await?;
+    s.observe(s.session.mode()).await
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+enum Step {
+    Click {
+        id: std::num::NonZeroU32,
+    },
+    Type {
+        id: std::num::NonZeroU32,
+        text: String,
+        #[serde(default)]
+        submit: bool,
+    },
+    Select {
+        id: std::num::NonZeroU32,
+        value: String,
+    },
+    Press {
+        key: String,
+    },
+    Scroll {
+        direction: String,
+    },
+}
+
+pub(crate) fn batch_actions(input: Value) -> Result<Vec<Action>> {
+    let steps = input.as_array().context("expected an array of batch actions")?;
+    anyhow::ensure!((1..=10).contains(&steps.len()), "a batch requires 1 to 10 actions");
+    steps
+        .iter()
+        .enumerate()
+        .map(|(i, step)| {
+            let action: Step = serde_json::from_value(step.clone())
+                .map_err(|_| anyhow!("invalid batch step {}. Check type and required arguments", i + 1))?;
+            Ok(match action {
+                Step::Click { id } => Action::Click { id: id.get() },
+                Step::Type { id, text, submit } => Action::Type { id: id.get(), text, submit },
+                Step::Select { id, value } => Action::Select { id: id.get(), value },
+                Step::Press { key } => {
+                    anyhow::ensure!(!key.trim().is_empty(), "empty key");
+                    Action::Press { key }
+                }
+                Step::Scroll { direction } => Action::Scroll { dir: direction.parse()? },
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn tools() -> Value {
+    let modes = json!({"type":"string","enum":["auto","full","act","read","extract"]});
     let id = json!({ "type": "integer", "description": "Element number from the snapshot, e.g. 3 for [3]" });
     json!([
-        { "name": "browser_navigate", "description": "Open a URL and return the page snapshot.",
-          "inputSchema": { "type": "object", "properties": { "url": { "type": "string" } }, "required": ["url"] } },
+        { "name": "browser_navigate", "description": "Open a URL. Optional mode sets subsequent action views. Default full.",
+          "inputSchema": { "type": "object", "properties": { "url": { "type": "string" }, "mode":modes }, "required": ["url"] } },
         { "name": "browser_snapshot",
-          "description": "Return the whole current page. mode: full (text and elements, default), act (only elements and headings, cheapest), read (main text only), extract (structured data as JSON).",
-          "inputSchema": { "type": "object", "properties": { "mode": { "type": "string", "enum": ["full", "act", "read", "extract"] } } } },
+          "description": "Set the view and return the current page. auto chooses by content, full includes text and controls (default), act lists controls and headings, read gives prose, extract gives structured data.",
+          "inputSchema": { "type": "object", "properties": { "mode": modes } } },
+        {"name":"browser_wait","description":"Wait in the main document for a CSS selector to be visible, hidden (including absent) or enabled, or a literal text or URL substring. Returns the page. Default 10000 ms.",
+         "inputSchema":{"type":"object","properties":{"condition":{"type":"string","enum":["visible","hidden","enabled","text","url"]},"value":{"type":"string","minLength":1},"timeout_ms":{"type":"integer","minimum":1,"maximum":60000}},"required":["condition","value"]}},
+        {"name":"browser_batch","description":"Run 1-10 steps on the current document. click(id), type(id,text,submit?), select(id,value), press(key), scroll(direction). Stops before approval or after navigation. Earlier steps persist. Never replay a partial batch.",
+         "inputSchema":{"type":"object","properties":{"actions":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"object","properties":{"type":{"type":"string","enum":["click","type","select","press","scroll"]},"id":id,"text":{"type":"string"},"submit":{"type":"boolean"},"value":{"type":"string"},"key":{"type":"string"},"direction":{"type":"string","enum":["up","down","top","bottom"]}},"required":["type"],"additionalProperties":false}}},"required":["actions"]}},
         { "name": "browser_extract", "description": "Pull structured data out of the current page as JSON: tables (headers and rows), repeated items such as products or search results (title, link, price, text), and the page's schema.org metadata. Use it instead of reading long pages line by line.",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "browser_click", "description": "Click an element. Returns what changed.",

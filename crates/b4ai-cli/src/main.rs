@@ -31,7 +31,11 @@ use clap::{Args, Parser, Subcommand};
 
 /// A headless browser built for AI agents.
 #[derive(Parser)]
-#[command(name = "b4ai", version)]
+#[command(
+    name = "b4ai",
+    version,
+    after_help = "Try b4ai guide for examples, interactive commands and MCP tools. Use b4ai help <command> for details."
+)]
 struct Cli {
     #[command(flatten)]
     browser: BrowserArgs,
@@ -223,15 +227,17 @@ impl BrowserArgs {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Show command examples, interactive actions and the complete MCP tool list.
+    Guide,
     /// Open a page and print its snapshot.
     Open {
         url: String,
-        /// full, act (only things to click and type into), read (main text) or
+        /// auto (choose from page content), full, act (only things to click and type into), read (main text) or
         /// extract (tables, lists and structured data as JSON).
         #[arg(long, default_value = "full")]
         mode: Mode,
     },
-    /// Browse interactively from the terminal.
+    /// Browse interactively. Type help for snapshots, batches, waits and other actions.
     Repl {
         /// Page to open first.
         url: Option<String>,
@@ -335,7 +341,10 @@ async fn main() {
     // A note about a newer version, after the command, for a person at a
     // terminal. `b4ai mcp` tells the AI instead (see mcp.rs).
     let check = (update::enabled()
-        && !matches!(cli.command, Command::Mcp | Command::UpdateCheck | Command::Doctor | Command::Update)
+        && !matches!(
+            cli.command,
+            Command::Guide | Command::Mcp | Command::UpdateCheck | Command::Doctor | Command::Update
+        )
         && std::io::stderr().is_terminal())
     .then(update::start);
     let result = run(cli).await;
@@ -353,15 +362,29 @@ async fn main() {
 async fn run(cli: Cli) -> Result<()> {
     let b = &cli.browser;
     match cli.command {
+        Command::Guide => {
+            use clap::CommandFactory;
+            say!("{}", Cli::command().render_help());
+            say!(
+                "\nExamples\n  b4ai setup --dry-run\n  b4ai doctor\n  b4ai help wallet\n  b4ai open https://example.org --mode auto\n  b4ai repl https://example.org\n\nInteractive {}",
+                repl::HELP
+            );
+            say!("\nMCP tools");
+            for tool in mcp::tools().as_array().unwrap() {
+                say!("  {}  {}", tool["name"].as_str().unwrap(), tool["description"].as_str().unwrap());
+            }
+            say!("\nFull documentation https://docs.b4ai.xyz/");
+            Ok(())
+        }
         Command::Open { url, mode } => {
             let mut s = b.start(Arc::new(TerminalApprover)).await?;
-            let result = async {
-                s.act(Action::Navigate { url }).await?;
-                s.observe(mode).await
-            }
-            .await;
+            s.session.set_mode(mode);
+            let result = s.act(Action::Navigate { url }).await;
             s.session.backend.close().await;
-            say!("{}", result?.trim_end());
+            let output = result?;
+            let snapshot =
+                output.strip_prefix("opened ").and_then(|s| s.split_once('\n')).map(|(_, s)| s).unwrap_or(&output);
+            say!("{}", snapshot.trim_end());
             Ok(())
         }
         Command::Repl { url } => repl::run(b, url).await,
