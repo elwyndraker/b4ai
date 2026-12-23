@@ -5,6 +5,7 @@
 
 mod diff;
 mod identity;
+pub mod script;
 mod session;
 mod wallet;
 
@@ -35,6 +36,9 @@ pub struct ActionFacts {
 pub struct TargetFacts {
     pub role: String,
     pub name: String,
+    /// Its place among elements with the same role and name, from 0.
+    #[serde(default)]
+    pub nth: u32,
     /// The action submits a form (submit button, or Enter in a form field).
     #[serde(default)]
     pub submits: bool,
@@ -288,6 +292,10 @@ pub trait Backend {
     /// JPEG screenshots, for visual checks only: the viewport, or the whole
     /// page as several viewport-sized pictures, at an optional screen size.
     async fn screenshot(&mut self, opts: &ShotOptions) -> Result<Screenshots>;
+    /// The number of the element a recorded step names, if it is on the page.
+    async fn locate(&mut self, _on: &script::Locator) -> Result<Option<u32>> {
+        anyhow::bail!("this backend cannot repeat recorded steps")
+    }
     /// The sign-in fields on the current page, if any. Engines that can't
     /// find them say there are none.
     async fn login_form(&mut self) -> Result<Option<LoginForm>> {

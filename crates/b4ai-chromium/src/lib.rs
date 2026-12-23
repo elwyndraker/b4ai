@@ -5,6 +5,8 @@ mod devlog;
 mod events;
 mod keys;
 mod recovery;
+mod served;
+mod shared;
 use recovery::Source;
 
 use std::future::Future;
@@ -26,6 +28,8 @@ use serde_json::{Value, json};
 
 pub use devlog::Level;
 use events::{FRAME_ID_RANGE, Hooks, SessInfo, Shared, Tab, WalletHook};
+pub use served::Served;
+pub use shared::SharedBrowser;
 
 const AGENT_JS: &str = include_str!("agent.js");
 const WORLD_NAME: &str = "__b4ai_agent";
@@ -71,6 +75,9 @@ pub struct ChromiumBackend {
     browser: Option<Browser>,
     event_task: events::EventLoop,
     source: Source,
+    /// Our own cookies and storage inside a browser shared with other
+    /// sessions. `None`: the browser is ours alone.
+    context: Option<String>,
     revision: u64,
     recovery: Option<&'static str>,
     conn: Connection,
@@ -130,9 +137,16 @@ impl ChromiumBackend {
             let tag = format!("{:x}{:x}", nanos, std::process::id());
             WalletHook { provider, binding: format!("__b4aiw_{tag}"), resolve: format!("__b4air_{tag}") }
         });
-        let hooks = Arc::new(Hooks { blocker: blocker.clone(), domains, wallet, signer: cfg.identity.clone() });
+        let hooks = Arc::new(Hooks {
+            blocker: blocker.clone(),
+            domains,
+            wallet,
+            signer: cfg.identity.clone(),
+            every_tab: false,
+        });
         let event_task = events::spawn(conn.clone(), shared.clone(), hooks.clone());
-        let backend = Self {
+        let mut backend = Self {
+            context: None,
             browser: Some(browser),
             conn: conn.clone(),
             shared,
@@ -145,8 +159,18 @@ impl ChromiumBackend {
             recovery: None,
         };
         conn.call(None, "Target.setDiscoverTargets", json!({ "discover": true })).await?;
+        if matches!(backend.source, Source::Shared(_)) {
+            // Thrown away, with its tabs and cookies, when we disconnect.
+            let c = backend.conn.call(None, "Target.createBrowserContext", json!({ "disposeOnDetach": true })).await?;
+            let id = c["browserContextId"].as_str().context("createBrowserContext returned no id")?.to_string();
+            backend.context = Some(id);
+        }
         // Agents don't download files unless that is added deliberately.
-        let _ = conn.call(None, "Browser.setDownloadBehavior", json!({ "behavior": "deny" })).await;
+        let mut deny = json!({ "behavior": "deny" });
+        if let Some(c) = &backend.context {
+            deny["browserContextId"] = json!(c);
+        }
+        let _ = backend.conn.call(None, "Browser.setDownloadBehavior", deny).await;
 
         let targets = backend.conn.call(None, "Target.getTargets", json!({})).await?;
         let existing = targets["targetInfos"]
@@ -154,6 +178,7 @@ impl ChromiumBackend {
             .and_then(|t| {
                 t.iter().find(|t| {
                     t["type"] == "page"
+                        && backend.context.is_none()
                         && (!fresh || t["url"] == "about:blank" && matches!(backend.source, Source::Local(_)))
                 })
             })
@@ -169,13 +194,23 @@ impl ChromiumBackend {
 
     pub async fn close(mut self) {
         self.event_task.shutdown().await;
+        if let Some(c) = &self.context
+            && !self.conn.is_closed()
+        {
+            let dispose = self.conn.call(None, "Target.disposeBrowserContext", json!({ "browserContextId": c }));
+            let _ = tokio::time::timeout(Duration::from_secs(3), dispose).await;
+        }
         if let Some(b) = self.browser.take() {
             b.close().await;
         }
     }
 
     async fn new_target(&self) -> Result<String> {
-        let t = self.conn.call(None, "Target.createTarget", json!({ "url": "about:blank" })).await?;
+        let mut params = json!({ "url": "about:blank" });
+        if let Some(c) = &self.context {
+            params["browserContextId"] = json!(c);
+        }
+        let t = self.conn.call(None, "Target.createTarget", params).await?;
         Ok(t["targetId"].as_str().context("createTarget returned no id")?.to_string())
     }
 
@@ -386,7 +421,7 @@ impl ChromiumBackend {
     /// page or its frames) and no DOM changes for a short while.
     pub async fn wait_ready(&self, max: Duration) -> bool {
         let start = Instant::now();
-        tokio::time::sleep(Duration::from_millis(60)).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
         loop {
             if self.needs_recovery() {
                 return false;
@@ -433,6 +468,15 @@ impl ChromiumBackend {
                 st.wallet_busy == 0 && st.wallet_last.is_none_or(|t| t.elapsed() >= Duration::from_millis(500))
             };
             let reason = match net_quiet_for {
+                // Nothing was fetched since the action (or in the moment
+                // before it): only scripts already on the page can change it.
+                Some(q)
+                    if q >= start.elapsed() + Duration::from_millis(100)
+                        && dom >= 200.0
+                        && start.elapsed() >= Duration::from_millis(250) =>
+                {
+                    Some("no requests")
+                }
                 Some(q)
                     if q >= Duration::from_millis(400)
                         && dom >= 300.0
@@ -479,7 +523,7 @@ impl ChromiumBackend {
                 }
                 return false;
             }
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
     }
 
@@ -1000,6 +1044,26 @@ impl Backend for ChromiumBackend {
         self.settle_payment().await?;
         self.ensure_current()?;
         Ok(())
+    }
+
+    async fn locate(&mut self, on: &b4ai_core::script::Locator) -> Result<Option<u32>> {
+        self.before_action().await?;
+        let expr = format!("__b4ai.locate({}, {}, {})", json!(on.role), json!(on.name), on.nth);
+        let frames = self.tab_frames();
+        // The top frame is first.
+        let frames = if on.framed { frames.get(1..).unwrap_or_default() } else { frames.get(..1).unwrap_or_default() };
+        for frame in frames {
+            match self.eval_in(frame, &expr).await {
+                Ok(v) => {
+                    if let Some(id) = v.as_u64() {
+                        return Ok(u32::try_from(id).ok());
+                    }
+                }
+                Err(e) if on.framed => debug(&format!("looking in a frame: {e:#}")),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(None)
     }
 
     async fn login_form(&mut self) -> Result<Option<LoginForm>> {

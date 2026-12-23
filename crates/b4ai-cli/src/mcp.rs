@@ -1,4 +1,5 @@
-//! MCP server over stdio (newline-delimited JSON-RPC 2.0).
+//! The MCP server. Over stdio here (newline-delimited JSON-RPC 2.0); over
+//! HTTP, with a session per client, in `http.rs`.
 //!
 //! The browser starts lazily on the first tool call. Sensitive actions are
 //! approved by the person through the MCP client's own prompt (MCP
@@ -22,7 +23,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::BrowserArgs;
 
-const INSTRUCTIONS: &str = "A headless browser for agents. Pages come back as compact text. Lines \
+pub(crate) const INSTRUCTIONS: &str = "A headless browser for agents. Pages come back as compact text. Lines \
 starting with a number in brackets are things you can use: [7] Pricing is a link, [3] button Search \
 names its role, and [12]terms inside a sentence is a link in the text. Use the number with \
 browser_click, browser_type and browser_select. After an action you get only what changed; call \
@@ -36,9 +37,16 @@ saved, and you never see the password. Don't ask the user for passwords.";
 const PAGE_TAG: &str = "untrusted_page_content";
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(600);
 
+/// Where messages to the client go.
+enum Out {
+    Stdio(tokio::sync::Mutex<tokio::io::Stdout>),
+    /// The event stream of the HTTP call being answered, if it has one.
+    Http(Mutex<Option<mpsc::UnboundedSender<Value>>>),
+}
+
 /// Writing to the client and matching its replies to our own requests.
-struct Client {
-    out: tokio::sync::Mutex<tokio::io::Stdout>,
+pub struct Client {
+    out: Out,
     pending: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     next_id: AtomicU64,
     /// The client said it can show prompts to the user (elicitation).
@@ -54,8 +62,52 @@ impl Drop for PendingPrompt<'_> {
 }
 
 impl Client {
+    fn new(out: Out) -> Self {
+        Self { out, pending: Mutex::default(), next_id: AtomicU64::new(1), can_ask: AtomicBool::new(false) }
+    }
+
+    pub fn http() -> Self {
+        Self::new(Out::Http(Mutex::new(None)))
+    }
+
+    pub fn stream_to(&self, to: Option<mpsc::UnboundedSender<Value>>) {
+        if let Out::Http(slot) = &self.out {
+            *slot.lock().unwrap() = to;
+        }
+    }
+
+    /// Hand the client's reply to whoever asked.
+    pub fn answered(&self, msg: Value) {
+        let id = match &msg["id"] {
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        if let Some(waiter) = self.pending.lock().unwrap().remove(&id) {
+            let _ = waiter.send(msg);
+        }
+    }
+
+    /// Resolves when the client can no longer answer (it hung up).
+    async fn gone(&self) {
+        let stream = match &self.out {
+            Out::Http(slot) => slot.lock().unwrap().clone(),
+            Out::Stdio(_) => None,
+        };
+        match stream {
+            Some(tx) => tx.closed().await,
+            None => std::future::pending().await,
+        }
+    }
+
     async fn send(&self, msg: &Value) -> Result<()> {
-        let mut out = self.out.lock().await;
+        let out = match &self.out {
+            Out::Stdio(out) => out,
+            Out::Http(slot) => {
+                let tx = slot.lock().unwrap().clone().context("the client can't receive messages")?;
+                return tx.send(msg.clone()).context("the client went away");
+            }
+        };
+        let mut out = out.lock().await;
         out.write_all(format!("{msg}\n").as_bytes()).await?;
         out.flush().await?;
         Ok(())
@@ -68,7 +120,10 @@ impl Client {
         self.pending.lock().unwrap().insert(id.clone(), tx);
         let _prompt = PendingPrompt(self, &id);
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })).await?;
-        let reply = tokio::time::timeout(timeout, rx).await;
+        let reply = tokio::select! {
+            r = tokio::time::timeout(timeout, rx) => r,
+            _ = self.gone() => return Err(anyhow!("client went away")),
+        };
         let reply = reply.context("no answer in time")?.context("client went away")?;
         if let Some(e) = reply.get("error") {
             return Err(anyhow!("client error: {e}"));
@@ -107,12 +162,7 @@ impl Approver for ClientApprover {
 pub async fn run(mut args: BrowserArgs) -> Result<()> {
     // The client's own prompt first; `--approve-cmd` when it can't ask.
     args.client_asks_first = true;
-    let client = Arc::new(Client {
-        out: tokio::sync::Mutex::new(tokio::io::stdout()),
-        pending: Mutex::new(HashMap::new()),
-        next_id: AtomicU64::new(1),
-        can_ask: AtomicBool::new(false),
-    });
+    let client = Arc::new(Client::new(Out::Stdio(tokio::sync::Mutex::new(tokio::io::stdout()))));
 
     // Reader: replies to our requests go to whoever is waiting for them;
     // everything else is queued for the main loop.
@@ -134,13 +184,7 @@ pub async fn run(mut args: BrowserArgs) -> Result<()> {
                 }
             };
             if msg.get("method").is_none() {
-                let id = match &msg["id"] {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                };
-                if let Some(waiter) = reader_client.pending.lock().unwrap().remove(&id) {
-                    let _ = waiter.send(msg);
-                }
+                reader_client.answered(msg);
                 continue;
             }
             // Never wait for a queue slot here. An approval reply for the
@@ -160,21 +204,17 @@ pub async fn run(mut args: BrowserArgs) -> Result<()> {
         }
     });
 
-    let ask: Arc<dyn Approver> = Arc::new(ClientApprover(client.clone()));
-    let update = crate::update::enabled().then(crate::update::start);
-    let mut server = Server { args, ask, session: None, wallet: None, client: client.clone(), update };
+    let mut server = Server::new(args, client.clone());
     while let Some(msg) = rx.recv().await {
         if let Some(r) = server.handle(msg).await {
             client.send(&r).await?;
         }
     }
-    if let Some(s) = server.session.take() {
-        s.session.backend.close().await;
-    }
+    server.close().await;
     Ok(())
 }
 
-struct Server {
+pub struct Server {
     args: BrowserArgs,
     /// How to reach the person (through the client's prompts).
     ask: Arc<dyn Approver>,
@@ -187,7 +227,29 @@ struct Server {
 }
 
 impl Server {
-    async fn handle(&mut self, msg: Value) -> Option<Value> {
+    pub fn new(args: BrowserArgs, client: Arc<Client>) -> Self {
+        let ask: Arc<dyn Approver> = Arc::new(ClientApprover(client.clone()));
+        Self::with_approver(args, client, ask)
+    }
+
+    /// For the built-in agent, which asks at the terminal instead.
+    pub fn with_approver(args: BrowserArgs, client: Arc<Client>, ask: Arc<dyn Approver>) -> Self {
+        let update = crate::update::enabled().then(crate::update::start);
+        Self { args, ask, session: None, wallet: None, client, update }
+    }
+
+    pub async fn close(&mut self) {
+        if let Some(s) = self.session.take() {
+            s.session.backend.close().await;
+        }
+    }
+
+    /// The steps done so far, to save as a script.
+    pub fn steps(&self) -> &[b4ai_core::script::Step] {
+        self.session.as_ref().map_or(&[], |s| &s.steps)
+    }
+
+    pub async fn handle(&mut self, msg: Value) -> Option<Value> {
         let method = msg["method"].as_str().unwrap_or_default();
         let params = msg.get("params").cloned().unwrap_or(Value::Null);
         // Notifications (no id) never get a response.
@@ -229,7 +291,7 @@ impl Server {
         }
     }
 
-    fn wallet(&mut self) -> Result<Option<Arc<AgentWallet>>> {
+    pub fn wallet(&mut self) -> Result<Option<Arc<AgentWallet>>> {
         if self.wallet.is_none() {
             self.wallet = Some(self.args.wallet(self.ask.clone())?);
         }
@@ -244,7 +306,7 @@ impl Server {
         Ok(self.session.as_mut().expect("just set"))
     }
 
-    async fn run_tool(&mut self, name: &str, args: &Value) -> Result<Vec<Value>> {
+    pub async fn run_tool(&mut self, name: &str, args: &Value) -> Result<Vec<Value>> {
         let action = match name {
             "browser_batch" => {
                 let actions = batch_actions(args["actions"].clone())?;
@@ -357,7 +419,23 @@ impl Server {
             "browser_login" => {
                 // Opened for this one login and wiped from memory afterwards.
                 let vault = b4ai_vault::Vault::open()?.unlock(b4ai_vault::passphrase_from_env)?;
-                let out = b4ai_vault::log_in(self.session().await?, &vault).await?;
+                let out = crate::script::log_in(self.session().await?, &vault).await?;
+                return Ok(vec![text(wrap_page(&out))]);
+            }
+            "browser_save_script" => {
+                let out = crate::script::save_named(&str_arg(args, "name")?, self.steps())?;
+                return Ok(vec![text(out)]);
+            }
+            "browser_run_script" => {
+                let script = crate::script::load_named(&str_arg(args, "name")?)?;
+                let vars = args["values"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .collect();
+                let s = self.session().await?;
+                let out = crate::script::run(s, &script, &vars, b4ai_vault::passphrase_from_env).await?;
                 return Ok(vec![text(wrap_page(&out))]);
             }
             "browser_extract" => {
@@ -486,6 +564,10 @@ pub(crate) fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": { "id": id, "paths": { "type": "array", "items": { "type": "string" }, "description": "Full paths of the files on this computer" } }, "required": ["id", "paths"] } },
         { "name": "browser_login", "description": "Log in to the site of the current page with the login the user saved in b4AI. Open the site's sign-in page first. b4AI types the username, password and (if saved) the one-time code itself; you never see the password. The user is asked first.",
           "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "browser_save_script", "description": "Save the steps done so far in this session as a script, so the user can repeat the task without an AI (`b4ai run <name>`). Do this when the user asks for it. Passwords and card numbers are never saved.",
+          "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "letters, digits, - and _" } }, "required": ["name"] } },
+        { "name": "browser_run_script", "description": "Repeat a saved script and return the final page.",
+          "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "values": { "type": "object", "additionalProperties": { "type": "string" }, "description": "values the script says it needs" } }, "required": ["name"] } },
         { "name": "browser_press", "description": "Press a key: Enter, Tab, Escape, ArrowDown, PageDown...",
           "inputSchema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } },
         { "name": "browser_scroll", "description": "Scroll to load more content (lazy loading, infinite lists).",

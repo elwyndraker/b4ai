@@ -445,6 +445,22 @@
   }
   const CARD_FIELDS = '[autocomplete^="cc-"], input[name*="card" i], input[id*="card" i], input[name*="cvc" i], input[name*="cvv" i], input[placeholder*="card number" i]';
   // id = element number, or null for "the focused element" (pressing a key).
+  // Listed elements with this role and name, in page order.
+  const roleOf = (el) => interactiveRole(el, getComputedStyle(el)) || el.tagName.toLowerCase();
+  function sameNamed(role, name) {
+    const found = [];
+    for (const [id, ref] of ab.byId) {
+      const el = ref.deref();
+      if (el && el.isConnected && visible(el) && roleOf(el) === role && nameOf(el) === name) found.push([id, el]);
+    }
+    return found.sort((a, b) => (a[1].compareDocumentPosition(b[1]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  }
+  // The number of the element a recorded step names, or null.
+  ab.locate = (role, name, nth) => {
+    ab.snapshot('full', 1e7);  // gives every element a number
+    const hit = sameNamed(role, name)[nth];
+    return hit ? hit[0] : null;
+  };
   ab.facts = (id) => {
     const el = id == null ? deepActive() : ab.get(id);
     if (!el) return null;
@@ -465,6 +481,7 @@
     return {
       role: interactiveRole(el, getComputedStyle(el)) || tag.toLowerCase(),
       name: nameOf(el),
+      nth: id == null ? 0 : Math.max(0, sameNamed(roleOf(el), nameOf(el)).findIndex(([, e]) => e === el)),
       submits,
       is_password: tag === 'INPUT' && type === 'password',
       form_has_password: !!(form && form.querySelector('input[type=password]')),

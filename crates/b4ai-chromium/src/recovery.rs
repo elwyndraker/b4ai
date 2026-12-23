@@ -7,6 +7,8 @@ use serde_json::json;
 pub(super) enum Source {
     Local(LaunchOptions),
     Remote(String),
+    /// One browser for several sessions, each with its own context.
+    Shared(std::sync::Arc<super::SharedBrowser>),
 }
 
 impl ChromiumBackend {
@@ -42,6 +44,9 @@ impl ChromiumBackend {
             }
             let browser = match &self.source {
                 Source::Local(opts) => Browser::launch(opts.clone()).await.context("restarting Chromium")?,
+                Source::Shared(shared) => {
+                    Browser::connect(&shared.address().await?).await.context("reconnecting to the shared browser")?
+                }
                 Source::Remote(url) => Browser::connect(url).await.map_err(|_| {
                     anyhow::anyhow!("remote browser disconnected, could not reconnect to the configured endpoint")
                 })?,

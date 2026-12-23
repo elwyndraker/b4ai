@@ -61,6 +61,8 @@ pub struct Hooks {
     pub wallet: Option<WalletHook>,
     /// Signs every request with the agent's identity (Web Bot Auth).
     pub signer: Option<Arc<dyn RequestSigner>>,
+    /// Look after every tab, whoever opens it (see `served.rs`).
+    pub every_tab: bool,
 }
 
 pub struct WalletHook {
@@ -395,6 +397,21 @@ fn handle(jobs: &mut JoinSet<()>, conn: &Connection, shared: &Arc<Mutex<Shared>>
             });
         }
         "Target.attachedToTarget" => {
+            if ev.session_id.is_none() && hooks.every_tab && p["targetInfo"]["type"] == "page" {
+                let (target, sid) = (str_of(&p["targetInfo"]["targetId"]), str_of(&p["sessionId"]));
+                {
+                    let mut st = shared.lock().unwrap();
+                    st.sessions.insert(sid.clone(), SessInfo::new(&target));
+                    st.tabs.push(Tab::new(&target, &sid, false));
+                }
+                let (conn, shared, hooks) = (conn.clone(), shared.clone(), hooks.clone());
+                jobs.spawn(async move {
+                    if let Err(e) = init_session(&conn, &shared, &sid, &hooks).await {
+                        crate::debug(&format!("tab setup failed: {e:#}"));
+                    }
+                });
+                return;
+            }
             let Some(parent) = ev.session_id else { return };
             let child = str_of(&p["sessionId"]);
             crate::debug(&format!("frame session for {}", p["targetInfo"]["url"]));
@@ -704,6 +721,9 @@ fn can_change_content(p: &Value) -> bool {
     if url.starts_with("blob:") || url.starts_with("data:") {
         return false;
     }
+    if is_telemetry(url) {
+        return false;
+    }
     // `<link rel=prefetch>` is reported as "Other"; its header gives it away.
     let headers = p["request"]["headers"].as_object();
     if headers
@@ -729,9 +749,61 @@ fn can_change_content(p: &Value) -> bool {
     )
 }
 
+/// Usage and error reporting, recognised by a whole word in the host or path
+/// (never the query, which may quote anything). Pages keep sending these long
+/// after their content is in.
+fn is_telemetry(url: &str) -> bool {
+    const WORDS: [&str; 12] = [
+        "telemetry",
+        "analytics",
+        "beacon",
+        "beacons",
+        "csp-report",
+        "csp-report-uri",
+        "csp_report",
+        "js_errors",
+        "rum",
+        "unagi",
+        "sentry",
+        "metrics",
+    ];
+    let Some((_, rest)) = url.split_once("://") else { return false };
+    let place = rest.split(['?', '#']).next().unwrap_or_default();
+    let (host, path) = place.split_once('/').unwrap_or((place, ""));
+    // The site's own name (example.com) is not a hint: analytics.google.com's
+    // pages would never be waited for. Only labels in front of it are.
+    let labels: Vec<&str> = host.split(':').next().unwrap_or_default().split('.').collect();
+    let sub = &labels[..labels.len().saturating_sub(2)];
+    let known = |w: &str| WORDS.iter().any(|t| w.eq_ignore_ascii_case(t));
+    sub.iter().any(|w| known(w))
+        || path.split('/').any(|w| matches!(w, "csp-report" | "csp-report-uri" | "js_errors" | "beacon" | "telemetry"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn telemetry_is_told_from_content() {
+        for u in [
+            "https://unagi.amazon.com/1/events/com.amazon.csm.csa.prod",
+            "https://nellie.booking.com/csp-report-uri?type=block",
+            "https://www.booking.com/js_errors",
+            "https://analytics.shop.example/v1",
+        ] {
+            assert!(is_telemetry(u), "{u}");
+        }
+        for u in [
+            "https://www.booking.com/dml/graphql?lang=en-gb",
+            "https://shop.example/api/search?q=telemetry",
+            "https://shop.example/blog/analytics",
+            "https://sentry.io/api/issues",
+            "http://127.0.0.1:3000/api/metrics",
+            "https://spectrum.example.com/api",
+        ] {
+            assert!(!is_telemetry(u), "{u}");
+        }
+    }
 
     #[test]
     fn only_content_requests_hold_up_readiness() {

@@ -689,3 +689,35 @@ async fn screenshots_at_screen_sizes_and_full_page() {
     assert!(page.contains("Wide layout"), "{page}");
     s.backend.close().await;
 }
+
+/// Sessions of one shared browser have their own tabs, cookies and storage,
+/// closing one leaves the others alone, and a dead browser is replaced.
+#[tokio::test(flavor = "multi_thread")]
+async fn shared_browser_keeps_sessions_apart() {
+    if b4ai_cdp::find_chrome().is_none() {
+        return;
+    }
+    let port = serve_fixtures().await;
+    let shared = b4ai_chromium::SharedBrowser::new(LaunchOptions::default(), None);
+    let (a, b) = tokio::join!(shared.session(plain()), shared.session(plain()));
+    let (mut a, mut b) = (Session::new(a.unwrap()), Session::new(b.unwrap()));
+    let go = |page: &str| Action::Navigate { url: format!("http://127.0.0.1:{port}/{page}") };
+    let (pa, pb) = tokio::join!(a.act(go("shop.html")), b.act(go("steps.html")));
+    assert!(pa.unwrap().contains("shop.html") && pb.unwrap().contains("steps.html"));
+
+    a.backend.eval("document.cookie = 'who=a'; localStorage.who = 'a'").await.unwrap();
+    assert_eq!(a.backend.eval("document.cookie").await.unwrap(), "who=a");
+    assert_eq!(b.backend.eval("document.cookie + (localStorage.who || '')").await.unwrap(), "");
+    // Neither sees the other's tab.
+    assert!(!a.observe(Mode::Full).await.unwrap().contains("tabs:"));
+
+    a.backend.close().await;
+    assert!(b.observe(Mode::Full).await.unwrap().contains("steps.html"));
+
+    // The browser dies: the session recovers in a new one.
+    shared.close().await;
+    let snap = b.backend.snapshot(Mode::Full, 5000).await.unwrap();
+    assert!(snap.reset && snap.notices[0].contains("No action was replayed"), "{:?}", snap.notices);
+    b.backend.close().await;
+    shared.close().await;
+}

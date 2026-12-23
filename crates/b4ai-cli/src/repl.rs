@@ -32,6 +32,7 @@ commands:
                         up to 10 click, type, select, press or scroll steps
   shot [phone|tablet|desktop|WIDTH] [full] [file.jpg]
                         save a screenshot (full: the whole page)
+  save <name>           save the steps so far as a script (b4ai run <name>)
   quit";
 
 pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
@@ -60,7 +61,7 @@ pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
         let result = match cmd {
             "help" | "?" => Ok(HELP.to_string()),
             "login" => match b4ai_vault::Vault::open().and_then(|v| v.unlock(b4ai_vault::passphrase)) {
-                Ok(vault) => b4ai_vault::log_in(&mut s, &vault).await,
+                Ok(vault) => crate::script::log_in(&mut s, &vault).await,
                 Err(e) => Err(e),
             },
             "snap" => match rest.parse::<Mode>() {
@@ -73,6 +74,7 @@ pub async fn run(args: &BrowserArgs, url: Option<String>) -> Result<()> {
                 }
                 Err(e) => Err(e),
             },
+            "save" => crate::script::save_named(rest, &s.steps),
             "wait" => {
                 let (kind, value) = rest.split_once(' ').unwrap_or((rest, ""));
                 crate::mcp::wait(&mut s, kind, value, 10_000).await

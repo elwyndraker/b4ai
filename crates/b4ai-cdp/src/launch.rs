@@ -26,6 +26,8 @@ pub struct LaunchOptions {
 /// deleted when the browser is dropped, so nothing persists between tasks.
 pub struct Browser {
     pub conn: Connection,
+    /// The browser's CDP address, for more connections to the same browser.
+    pub ws_url: String,
     child: Option<Child>,
     stderr: Option<tokio::task::JoinHandle<()>>,
     _profile: Option<tempfile::TempDir>,
@@ -83,6 +85,20 @@ impl Browser {
         cmd.arg("about:blank");
         cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
 
+        // A crashed page must not leave its memory (which can hold passwords)
+        // in a core dump. Writing one also holds up the crash report for as
+        // long as it takes. 1 byte, not 0: with 0, Linux still starts a
+        // piped collector such as systemd-coredump.
+        #[cfg(unix)]
+        // SAFETY: setrlimit is async-signal-safe and touches no shared state.
+        unsafe {
+            cmd.pre_exec(|| {
+                let none = libc::rlimit { rlim_cur: 1, rlim_max: 1 };
+                libc::setrlimit(libc::RLIMIT_CORE, &none);
+                Ok(())
+            });
+        }
+
         let mut child = cmd.spawn().with_context(|| format!("starting {}", exe.display()))?;
         let stderr = child.stderr.take().expect("stderr is piped");
         let mut lines = BufReader::new(stderr).lines();
@@ -102,13 +118,19 @@ impl Browser {
         let stderr = tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
 
         let conn = Connection::connect(&ws_url).await?;
-        Ok(Self { conn, child: Some(child), stderr: Some(stderr), _profile: profile })
+        Ok(Self { conn, ws_url, child: Some(child), stderr: Some(stderr), _profile: profile })
     }
 
     /// Attach to a browser that is already running (a remote Chromium,
     /// Lightpanda, or a cloud browser) by its CDP websocket URL.
     pub async fn connect(ws_url: &str) -> Result<Self> {
-        Ok(Self { conn: Connection::connect(ws_url).await?, child: None, stderr: None, _profile: None })
+        Ok(Self {
+            conn: Connection::connect(ws_url).await?,
+            ws_url: ws_url.into(),
+            child: None,
+            stderr: None,
+            _profile: None,
+        })
     }
 
     pub async fn close(mut self) {

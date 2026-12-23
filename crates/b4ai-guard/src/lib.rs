@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
+use b4ai_core::script::{MAX_STEPS, Step, step_for};
 use b4ai_core::{Action, ActionFacts, Backend, Mode, Session, normalize_url};
 
 pub use approve::{AllowAll, ApprovalRequest, Approver, Chain, CommandApprover, Decision, NoHuman, TerminalApprover};
@@ -202,11 +203,25 @@ impl Guard {
 pub struct Guarded<B: Backend> {
     pub session: Session<B>,
     pub guard: Guard,
+    /// The steps done so far, to save as a script. Holds no secrets.
+    pub steps: Vec<Step>,
 }
 
 impl<B: Backend> Guarded<B> {
     pub fn new(session: Session<B>, guard: Guard) -> Self {
-        Self { session, guard }
+        Self { session, guard, steps: vec![] }
+    }
+
+    /// Remember a step that worked.
+    fn remember(&mut self, action: &Action, facts: &ActionFacts) {
+        let secret = matches!(action, Action::Type { text, .. } if
+            facts.target.as_ref().is_some_and(|t| t.is_password || t.form_has_card)
+                || self.guard.redactor.redact(text).1 > 0);
+        if self.steps.len() < MAX_STEPS
+            && let Some(step) = step_for(action, facts, secret)
+        {
+            self.steps.push(step);
+        }
     }
 
     pub async fn act(&mut self, action: Action) -> Result<String> {
@@ -219,6 +234,7 @@ impl<B: Backend> Guarded<B> {
             Err(e) => self.guard.log(&action, &site, "failed", &format!("{e:#}")),
         }
         let out = result?;
+        self.remember(&action, &facts);
         if let Some(url) = self.session.current_url().map(String::from) {
             self.guard.visited(&url);
         }
@@ -253,10 +269,10 @@ impl<B: Backend> Guarded<B> {
                     "page or tab changed. Take a fresh snapshot"
                 );
                 self.guard.check_step(action, &facts, true).await?;
-                Ok::<_, anyhow::Error>(host_of(&facts.page_url).unwrap_or_default())
+                Ok::<_, anyhow::Error>((host_of(&facts.page_url).unwrap_or_default(), facts))
             }
             .await;
-            let site = checked.map_err(|e| {
+            let (site, facts) = checked.map_err(|e| {
                 anyhow::anyhow!(
                     "batch stopped before step {} ({i} completed): {}",
                     i + 1,
@@ -272,6 +288,7 @@ impl<B: Backend> Guarded<B> {
                 );
             }
             self.guard.log(action, &site, "done", "");
+            self.remember(action, &facts);
         }
         let out = self
             .session

@@ -31,3 +31,10 @@ tiktoken-rs.workspace = true
 tokio.workspace = true
 zip.workspace = true
 zeroize = "1"
+anthropic = "0.5"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+futures-util = { workspace = true, default-features = false }
+getrandom = "0.4"
+
+[dev-dependencies]
+anthropic = { version = "0.5", features = ["test-util"] }

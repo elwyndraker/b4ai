@@ -6,11 +6,15 @@ macro_rules! say {
     }};
 }
 
+mod agent;
 mod bench;
+mod http;
 mod identity;
 mod logins;
 mod mcp;
 mod repl;
+mod script;
+mod serve;
 mod setup;
 mod update;
 mod wallet;
@@ -21,7 +25,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use b4ai_cdp::LaunchOptions;
-use b4ai_chromium::{ChromiumBackend, Config};
+use b4ai_chromium::{ChromiumBackend, Config, SharedBrowser};
 use b4ai_core::{Action, Mode, Session};
 use b4ai_guard::{
     AllowAll, Approver, AuditLog, Chain, CommandApprover, Guard, Guarded, NoHuman, Policy, TerminalApprover,
@@ -104,6 +108,9 @@ pub struct BrowserArgs {
     /// `--approve-cmd`. Set by the MCP server.
     #[arg(skip)]
     client_asks_first: bool,
+    /// Open sessions in this browser instead of one of their own.
+    #[arg(skip)]
+    shared: Option<Arc<SharedBrowser>>,
 }
 
 /// One activity log per run, shared by the browser guard and the wallet.
@@ -123,6 +130,17 @@ fn audit_log(policy: &Policy) -> Option<Arc<AuditLog>> {
 }
 
 impl BrowserArgs {
+    fn launch_options(&self) -> LaunchOptions {
+        LaunchOptions { executable: self.chrome.clone(), profile_dir: self.profile.clone(), ..Default::default() }
+    }
+
+    /// From now on, sessions share one browser (but not cookies or tabs).
+    pub fn share(&mut self) -> Arc<SharedBrowser> {
+        let shared = SharedBrowser::new(self.launch_options(), self.connect.clone());
+        self.shared = Some(shared.clone());
+        shared
+    }
+
     /// The policy file plus command-line overrides.
     pub fn policy(&self) -> Result<Policy> {
         let mut p = Policy::load(self.policy.as_deref())?;
@@ -187,6 +205,17 @@ impl BrowserArgs {
         }
     }
 
+    pub fn config(&self, policy: &Policy, wallet: Option<Arc<AgentWallet>>) -> Config {
+        Config {
+            block_ads: !self.no_block,
+            reject_cookies: !self.no_cookie_reject,
+            domains: Some(Arc::new(policy.domains.clone())),
+            wallet: wallet.map(|w| w as Arc<dyn b4ai_core::WalletProvider>),
+            dev: self.dev,
+            identity: self.identity(),
+        }
+    }
+
     /// Start the browser. `ask` is how to reach a person for approvals.
     pub async fn start(&self, ask: Arc<dyn Approver>) -> Result<Guarded<ChromiumBackend>> {
         let wallet = self.wallet(ask.clone())?;
@@ -199,24 +228,11 @@ impl BrowserArgs {
         wallet: Option<Arc<AgentWallet>>,
     ) -> Result<Guarded<ChromiumBackend>> {
         let policy = self.policy()?;
-        let cfg = Config {
-            block_ads: !self.no_block,
-            reject_cookies: !self.no_cookie_reject,
-            domains: Some(Arc::new(policy.domains.clone())),
-            wallet: wallet.map(|w| w as Arc<dyn b4ai_core::WalletProvider>),
-            dev: self.dev,
-            identity: self.identity(),
-        };
-        let backend = match &self.connect {
-            Some(ws) => ChromiumBackend::connect(ws, cfg).await?,
-            None => {
-                let opts = LaunchOptions {
-                    executable: self.chrome.clone(),
-                    profile_dir: self.profile.clone(),
-                    ..Default::default()
-                };
-                ChromiumBackend::launch(opts, cfg).await?
-            }
+        let cfg = self.config(&policy, wallet);
+        let backend = match (&self.shared, &self.connect) {
+            (Some(shared), _) => shared.session(cfg).await?,
+            (None, Some(ws)) => ChromiumBackend::connect(ws, cfg).await?,
+            (None, None) => ChromiumBackend::launch(self.launch_options(), cfg).await?,
         };
         let mut session = Session::new(backend);
         session.max_chars = self.max_chars;
@@ -242,8 +258,51 @@ enum Command {
         /// Page to open first.
         url: Option<String>,
     },
-    /// Run as an MCP server over stdio (for Claude, Cursor and others).
-    Mcp,
+    /// Run as an MCP server (for Claude, Cursor and others): over stdio, or
+    /// over HTTP with --port, with a separate session for every client.
+    Mcp {
+        /// Serve http://127.0.0.1:PORT/mcp instead of stdio.
+        #[arg(long)]
+        port: Option<u16>,
+        /// Address to listen on. Anything but this computer needs $B4AI_TOKEN.
+        #[arg(long, default_value = "127.0.0.1", requires = "port")]
+        host: std::net::IpAddr,
+        /// Most sessions open at once.
+        #[arg(long, default_value_t = 16, requires = "port")]
+        max_sessions: usize,
+    },
+    /// Do a task with the built-in agent (Claude). Needs $ANTHROPIC_API_KEY
+    /// or a sign-in with `ant auth login`; the API is billed by Anthropic.
+    Agent {
+        /// What to do, in plain words.
+        task: String,
+        #[arg(long, default_value = agent::DEFAULT_MODEL)]
+        model: String,
+        /// Stop after this many replies from the model.
+        #[arg(long, default_value_t = 50)]
+        max_turns: usize,
+        /// Save the steps as a script when the task is done.
+        #[arg(long, value_name = "NAME")]
+        save: Option<String>,
+    },
+    /// Repeat a saved script without an AI, and print the final page.
+    Run {
+        /// A script file, or the name of a saved script.
+        script: String,
+        /// A value the script needs. Repeatable.
+        #[arg(long = "var", value_name = "NAME=VALUE")]
+        vars: Vec<String>,
+        /// How to print the final page: auto, full, act, read or extract.
+        #[arg(long, default_value = "full")]
+        mode: Mode,
+    },
+    /// Start a browser that Puppeteer and Playwright scripts can connect to.
+    /// Ads and blocked sites stay blocked, but nobody is asked for approval.
+    Serve {
+        /// Port for http://127.0.0.1:PORT.
+        #[arg(long, default_value_t = 9222)]
+        port: u16,
+    },
     /// Compare token cost against raw HTML, page text and an accessibility tree
     /// (and, optionally, Playwright MCP and Obscura).
     Bench {
@@ -343,7 +402,12 @@ async fn main() {
     let check = (update::enabled()
         && !matches!(
             cli.command,
-            Command::Guide | Command::Mcp | Command::UpdateCheck | Command::Doctor | Command::Update
+            Command::Guide
+                | Command::Mcp { .. }
+                | Command::Agent { .. }
+                | Command::UpdateCheck
+                | Command::Doctor
+                | Command::Update
         )
         && std::io::stderr().is_terminal())
     .then(update::start);
@@ -388,7 +452,23 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Repl { url } => repl::run(b, url).await,
-        Command::Mcp => mcp::run(cli.browser).await,
+        Command::Mcp { port: None, .. } => mcp::run(cli.browser).await,
+        Command::Mcp { port: Some(port), host, max_sessions } => http::run(cli.browser, host, port, max_sessions).await,
+        Command::Agent { task, model, max_turns, save } => agent::run(cli.browser, task, model, max_turns, save).await,
+        Command::Serve { port } => serve::run(b, port).await,
+        Command::Run { script, vars, mode } => {
+            let script = script::load_any(&script)?;
+            let vars = script::parse_vars(&vars)?;
+            let mut s = b.start(Arc::new(TerminalApprover)).await?;
+            let result = async {
+                script::run(&mut s, &script, &vars, b4ai_vault::passphrase).await?;
+                s.observe(mode).await
+            }
+            .await;
+            s.session.backend.close().await;
+            say!("{}", result?.trim_end());
+            Ok(())
+        }
         Command::Bench { urls, file, playwright, obscura } => bench::run(b, urls, file, playwright, obscura).await,
         Command::Setup { apps, dry_run, no_popup, skip_browser } => {
             setup::run(b, setup::Options { apps, dry_run, no_popup, skip_browser }).await
@@ -484,4 +564,12 @@ fn log_cmd(b: &BrowserArgs, action: Option<LogAction>, days: u32) -> Result<()> 
 /// For commands that never need a person (benchmarks).
 pub fn no_human() -> Arc<dyn Approver> {
     Arc::new(NoHuman)
+}
+
+/// Settings for tests: no log, no ad lists, no wallet, nobody to ask.
+#[cfg(test)]
+pub fn test_args() -> Option<BrowserArgs> {
+    b4ai_cdp::find_chrome()?;
+    let cli = Cli::parse_from(["b4ai", "--no-log", "--no-block", "--no-wallet", "--no-identity", "guide"]);
+    Some(cli.browser)
 }
