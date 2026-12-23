@@ -88,6 +88,14 @@ changes on this page:
 **Acting**
 - Navigate, click, type, choose from dropdowns, upload files, press keys, scroll, go back and forward, take screenshots (at phone, tablet or desktop size, or the whole page).
 
+**Automating**
+- **Repeat a task without an AI:** save a session's steps and run them again with `b4ai run`, with no tokens spent.
+- **Separate sessions:** `b4ai mcp --port 8080` gives every agent its own cookies, tabs and approvals in one shared
+  browser. Four sessions took 513 MB, against about 745 MB for four separate browsers.
+- **Built-in agent:** `b4ai agent "your task"` does a task from the terminal with Claude (needs Claude API access).
+- **Puppeteer and Playwright** scripts can connect to `b4ai serve`, with ads and blocked sites still blocked.
+  Approvals don't apply there. See [scripts and the built-in agent](https://docs.b4ai.xyz/automation/).
+
 **Privacy and safety**
 - **Approval before sensitive actions:** paying, sending, deleting, logging in, typing passwords and uploading are
   shown to a person first. If nobody can be asked, the action is refused.
@@ -96,7 +104,7 @@ changes on this page:
 - **Prompt-injection defences:** text a human can't see is removed, instruction-like page text is flagged, and page
   content is wrapped in tags the page can't break out of.
 - **Ads, trackers and cookie banners:** blocked with Brave's adblock engine; cookie banners are answered with *reject*.
-- **Nothing sent home:** no telemetry. The only connections b4AI makes on its own are downloads of public filter and
+- **Nothing sent home:** no telemetry. Unless you use `b4ai agent`, the only connections b4AI makes on its own are downloads of public filter and
   scam lists, and a once-a-day look at PyPI for a newer version (off with `B4AI_NO_UPDATE_CHECK=1`).
 - **Fresh profile every run**, and an encrypted activity log on your own computer.
 
@@ -207,6 +215,7 @@ Ask your AI app: *"Open news.ycombinator.com and tell me the top three stories."
 b4ai open github.com/login               # print a page as an agent sees it
 b4ai open en.wikipedia.org --mode read   # main text only
 b4ai repl example.com                    # browse by hand; type `help`
+b4ai run my-task                         # repeat steps saved with `save my-task`
 ```
 
 ### Update or remove
@@ -229,7 +238,7 @@ claude mcp add b4ai -- b4ai mcp
 
 Tools: `browser_navigate`, `browser_snapshot`, `browser_extract`, `browser_click`, `browser_type`, `browser_select`,
 `browser_upload`, `browser_login`, `browser_press`, `browser_scroll`, `browser_back`, `browser_tab`, `browser_screenshot`,
-`browser_console`, `browser_requests`, `wallet_info`, `wallet_send`, `wallet_fetch`.
+`browser_console`, `browser_requests`, `browser_save_script`, `browser_run_script`, `wallet_info`, `wallet_send`, `wallet_fetch`.
 See [Connect an AI app](https://docs.b4ai.xyz/mcp/).
 
 ### In your own agent (Python and TypeScript SDKs)
@@ -296,7 +305,7 @@ cd sdk/typescript && npm install && npm test             # TypeScript SDK
 
 | Path | What |
 |---|---|
-| `crates/b4ai-cli` | The `b4ai` program: `setup`, `open`, `repl`, `mcp`, `bench`, `policy`, `log`, `wallet` |
+| `crates/b4ai-cli` | The `b4ai` program: `setup`, `open`, `repl`, `mcp`, `run`, `agent`, `serve`, `bench`, `policy`, `log`, `wallet` |
 | `crates/b4ai-core` | Engine-independent agent layer: snapshots, actions, diffs, the `Backend` trait |
 | `crates/b4ai-chromium` | Chromium backend: tabs, frames, blocking, cookie banners; `agent.js` builds snapshots in the page |
 | `crates/b4ai-cdp` | Minimal Chrome DevTools Protocol client and browser launcher |

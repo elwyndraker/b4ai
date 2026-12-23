@@ -58,6 +58,7 @@ export default defineConfig({
 					label: 'Reference',
 					items: [
 						{ label: 'Commands', slug: 'commands' },
+						{ label: 'Scripts and built-in agent', slug: 'automation' },
 						{ label: 'Policy file', slug: 'policy' },
 						{ label: 'Python SDK', slug: 'python' },
 						{ label: 'TypeScript SDK', slug: 'typescript' },

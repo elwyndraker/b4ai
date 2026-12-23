@@ -25,6 +25,18 @@ Most apps take an entry like this. Check your app's MCP settings for where the f
 
 Options go after `mcp`, for example `["mcp", "--allow-domain", "example.com"]`. All options are listed in the [command reference](/commands/).
 
+## Several agents at once (HTTP)
+
+```sh
+b4ai mcp --port 8080
+```
+
+This serves MCP at `http://127.0.0.1:8080/mcp` (the "streamable HTTP" transport). Every client that connects gets its own session: its own cookies, logins, tabs and approval questions. The sessions share one browser, so they need less memory than a browser each: four sessions on four real sites took 513 MB, against about 745 MB for four separate b4AI servers.
+
+- At most 16 sessions are open at once (`--max-sessions`). One that is unused for 30 minutes is closed.
+- Only this computer can connect, and requests from websites are refused. To listen on another address with `--host`, set `B4AI_TOKEN` to a long random secret; clients send it as `Authorization: Bearer <secret>`. The connection itself isn't encrypted, so put it behind an HTTPS proxy.
+- `--profile` can't be combined with `--port`.
+
 ## Approvals in MCP
 
 If your app can ask you questions itself (MCP "elicitation"), the approval question appears there. Otherwise b4AI uses the command given with `--approve-cmd`, such as a desktop pop-up. If nobody can be asked, sensitive actions are refused.
@@ -53,6 +65,8 @@ If the MCP request queue fills up, b4AI returns an error for each rejected reque
 | `browser_select` | Choose option `value` (its visible text) in dropdown `id` |
 | `browser_upload` | Choose local files (`paths`) in upload field `id`, or the button beside a hidden one. Asks you first; key and password files are always refused |
 | `browser_login` | Log in to the current page's site with the login you saved (`b4ai logins add`). b4AI types the password itself; the AI never sees it. Asks you first. See [saved logins](/identity/) |
+| `browser_save_script` | Save this session's steps under a `name`, to [repeat them without an AI](/automation/#repeat-a-task-without-an-ai) |
+| `browser_run_script` | Repeat a saved script. `name`, and `values` for what it needs |
 | `browser_press` | Press a `key`: Enter, Tab, Escape, ArrowDown, PageDown… |
 | `browser_scroll` | Scroll `direction`: `down`, `up`, `top` or `bottom` |
 | `browser_back` | Go back to the previous page |
