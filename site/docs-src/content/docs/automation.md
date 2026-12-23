@@ -3,6 +3,10 @@ title: Scripts and the built-in agent
 description: Repeat a task without an AI, give a task to the built-in agent, and connect Puppeteer or Playwright.
 ---
 
+:::note
+Everything on this page is part of 0.2.0, which isn't released yet. To try it now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+:::
+
 ## Repeat a task without an AI
 
 b4AI remembers the steps of a session. Save them once, then repeat them as often as you like without a model, and without paying for tokens.

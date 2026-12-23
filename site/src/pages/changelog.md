@@ -6,6 +6,19 @@ description: What changed in b4AI, newest first.
 lede: What changed, newest first.
 ---
 
+## Next: 0.2.0, repeat tasks, sessions and a built-in agent
+
+Not released yet. The code is on [GitHub](https://github.com/elwyndraker/b4ai).
+
+- **Repeat a task without an AI.** Save the steps of a session, then run them again with `b4ai run my-task`, with no tokens spent. Passwords and card numbers are never saved.
+- **Separate sessions for several agents.** `b4ai mcp --port 8080` gives each one its own cookies, tabs and approvals in one shared browser. Four sessions took 513 MB, against about 745 MB for four separate browsers.
+- **A built-in agent.** `b4ai agent "your task"` does a task from the terminal with Claude, using the same approvals. It needs Claude API access.
+- **Puppeteer and Playwright** scripts can connect to `b4ai serve`. Ads and blocked sites stay blocked, but approvals don't apply there.
+- **Batches and waits.** An agent can do up to 10 steps in one call, and wait for an element, a text or an address.
+- **Less waiting** on pages that keep sending tracking reports.
+
+See [scripts and the built-in agent](https://docs.b4ai.xyz/automation/).
+
 ## 2026-12-22: 0.1.5, browser recovery and shared spending limits
 
 - **Recover after a crash.** b4AI refreshes tabs and frames after missed events. If Chrome exits, b4AI starts a fresh browser or reconnects to the configured endpoint. Take a [full snapshot](https://docs.b4ai.xyz/mcp/#recover-after-a-browser-interruption) before continuing. b4AI never replays an interrupted action. Check whether a payment or submission went through before trying again.

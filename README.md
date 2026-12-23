@@ -88,7 +88,7 @@ changes on this page:
 **Acting**
 - Navigate, click, type, choose from dropdowns, upload files, press keys, scroll, go back and forward, take screenshots (at phone, tablet or desktop size, or the whole page).
 
-**Automating**
+**Automating** (coming in 0.2.0; [build from source](#install) to try it now)
 - **Repeat a task without an AI:** save a session's steps and run them again with `b4ai run`, with no tokens spent.
 - **Separate sessions:** `b4ai mcp --port 8080` gives every agent its own cookies, tabs and approvals in one shared
   browser. Four sessions took 513 MB, against about 745 MB for four separate browsers.

@@ -27,6 +27,10 @@ Options go after `mcp`, for example `["mcp", "--allow-domain", "example.com"]`. 
 
 ## Several agents at once (HTTP)
 
+:::note
+This is part of 0.2.0, which isn't released yet. To try it now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+:::
+
 ```sh
 b4ai mcp --port 8080
 ```
@@ -55,6 +59,8 @@ If the MCP request queue fills up, b4AI returns an error for each rejected reque
 
 ## Tools
 
+Tools marked 0.2.0+ aren't released yet.
+
 | Tool | Does |
 |---|---|
 | `browser_navigate` | Open a URL; returns the snapshot. `url` |
@@ -65,8 +71,10 @@ If the MCP request queue fills up, b4AI returns an error for each rejected reque
 | `browser_select` | Choose option `value` (its visible text) in dropdown `id` |
 | `browser_upload` | Choose local files (`paths`) in upload field `id`, or the button beside a hidden one. Asks you first; key and password files are always refused |
 | `browser_login` | Log in to the current page's site with the login you saved (`b4ai logins add`). b4AI types the password itself; the AI never sees it. Asks you first. See [saved logins](/identity/) |
-| `browser_save_script` | Save this session's steps under a `name`, to [repeat them without an AI](/automation/#repeat-a-task-without-an-ai) |
-| `browser_run_script` | Repeat a saved script. `name`, and `values` for what it needs |
+| `browser_batch` | Run 1 to 10 `actions` (click, type, select, press, scroll) in one call. Stops before anything that needs approval, and after a page change (0.2.0+) |
+| `browser_wait` | Wait until a CSS selector is `visible`, `hidden` or `enabled`, or until `text` or a `url` appears. `condition`, `value`, `timeout_ms` (0.2.0+) |
+| `browser_save_script` | (0.2.0+) Save this session's steps under a `name`, to [repeat them without an AI](/automation/#repeat-a-task-without-an-ai) |
+| `browser_run_script` | (0.2.0+) Repeat a saved script. `name`, and `values` for what it needs |
 | `browser_press` | Press a `key`: Enter, Tab, Escape, ArrowDown, PageDown… |
 | `browser_scroll` | Scroll `direction`: `down`, `up`, `top` or `bottom` |
 | `browser_back` | Go back to the previous page |

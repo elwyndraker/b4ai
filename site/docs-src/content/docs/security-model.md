@@ -41,8 +41,8 @@ We'd rather you know these up front:
 - **Saved logins live in the b4ai program's memory while it fills them in.** A separate process for secrets is planned.
 - **The log key is a file** (`~/.config/b4ai/audit.key`) that only you can read. It will move to the operating system's keychain.
 - **Site rules cover pages, not every request.** They apply to pages and tabs, not to every image or script a page loads, since that would break most sites.
-- **`b4ai serve` bypasses the safety layer.** Puppeteer and Playwright scripts control the browser directly. Only ad blocking and site rules apply there. See [scripts](/automation/#puppeteer-and-playwright).
-- **`b4ai agent` sends pages to the Claude API**, like any AI app you connect. Personal data is hidden first.
+- **`b4ai serve` (0.2.0+) bypasses the safety layer.** Puppeteer and Playwright scripts control the browser directly. Only ad blocking and site rules apply there. See [scripts](/automation/#puppeteer-and-playwright).
+- **`b4ai agent` (0.2.0+) sends pages to the Claude API**, like any AI app you connect. Personal data is hidden first.
 - **No outside audit yet.** b4AI has not been reviewed by an outside security firm. An audit is planned before any use with real money.
 
 Found a problem? See [security](https://b4ai.xyz/security/) for how to report it.

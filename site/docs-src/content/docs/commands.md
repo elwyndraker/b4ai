@@ -9,6 +9,8 @@ b4ai [OPTIONS] <COMMAND>
 
 ## Commands
 
+Items marked 0.2.0+ aren't released yet. To try them now, [build b4AI from source](https://github.com/elwyndraker/b4ai#install).
+
 | Command | Does |
 |---|---|
 | `b4ai doctor` | Check browser connectivity, policy, cached filter lists and MCP configuration without rewriting settings (0.1.5+) |
@@ -16,10 +18,10 @@ b4ai [OPTIONS] <COMMAND>
 | `b4ai setup [APPS]...` | Get a browser and connect b4AI to your AI apps. Apps: `claude-code`, `claude-desktop`, `cursor`, `vscode`, `windsurf`, `gemini`, `codex`. Also `--dry-run`, `--no-popup`, `--skip-browser` |
 | `b4ai open <URL>` | Open a page and print its snapshot. `--mode full\|act\|read\|extract` |
 | `b4ai repl [URL]` | Browse from the terminal. Approvals are asked on the terminal |
-| `b4ai mcp` | Run as an MCP server over stdio, for AI apps. `--port N` serves it over HTTP instead, with [a separate session per client](/mcp/#several-agents-at-once-http). Also `--host`, `--max-sessions` |
-| `b4ai run <SCRIPT>` | Repeat saved steps without an AI, and print the final page. `--var name=value`, `--mode`. See [repeat a task](/automation/#repeat-a-task-without-an-ai) |
-| `b4ai agent "<TASK>"` | Do a task with the [built-in agent](/automation/#the-built-in-agent) (Claude). `--model`, `--max-turns`, `--save <NAME>` |
-| `b4ai serve` | Start a browser that [Puppeteer and Playwright](/automation/#puppeteer-and-playwright) connect to. `--port` (default 9222) |
+| `b4ai mcp` | Run as an MCP server over stdio, for AI apps. `--port N` (0.2.0+) serves it over HTTP instead, with [a separate session per client](/mcp/#several-agents-at-once-http). Also `--host`, `--max-sessions` |
+| `b4ai run <SCRIPT>` | Repeat saved steps without an AI, and print the final page (0.2.0+). `--var name=value`, `--mode`. See [repeat a task](/automation/#repeat-a-task-without-an-ai) |
+| `b4ai agent "<TASK>"` | Do a task with the [built-in agent](/automation/#the-built-in-agent) (Claude, 0.2.0+). `--model`, `--max-turns`, `--save <NAME>` |
+| `b4ai serve` | Start a browser that [Puppeteer and Playwright](/automation/#puppeteer-and-playwright) connect to (0.2.0+). `--port` (default 9222) |
 | `b4ai bench [URLS]...` | Compare token cost against raw HTML, page text and an accessibility tree. `--file`, `--playwright`, `--obscura <PATH>` |
 | `b4ai install-browser` | Download or refresh b4AI’s managed headless Chrome. Explicit browser paths still take priority |
 | `b4ai policy` | Show the safety policy in effect. `b4ai policy init` writes a commented policy file |
@@ -63,7 +65,9 @@ press <key>           Enter, Tab, Escape, ArrowDown...
 scroll [up|down|top|bottom]
 back | forward | reload
 login                 log in to this page's site with its saved login (asks first)
-save <name>           save the steps so far as a script, for `b4ai run <name>`
+save <name>           save the steps so far as a script, for `b4ai run <name>` (0.2.0+)
+wait <visible|hidden|enabled> <CSS selector>   wait up to 10 seconds (0.2.0+)
+wait <text|url> <substring>                    wait for text or an address (0.2.0+)
 tab <n>               switch to tab n
 closetab [n]          close tab n (default: this one)
 upload <n> <file>...  choose files in an upload field (asks first; quote paths with spaces: "my file.pdf")

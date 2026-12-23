@@ -12,8 +12,9 @@ b4AI is self-hosted by design. The open-source version runs entirely on your com
 - **The networks' public RPC endpoints**, for balances, simulation and payments, only when the wallet is used. You can set your own in the policy file.
 - **A browser download**, once, if `b4ai setup` or `b4ai install-browser` finds no browser.
 - **PyPI**, at most once a day, for the newest version number, so b4AI can tell you when an update is out. The request carries nothing but b4AI's version. Turn it off with `B4AI_NO_UPDATE_CHECK=1`; it is also off when `CI` is set, and in the Python and TypeScript SDKs.
+- **The Claude API**, only if you use `b4ai agent` (0.2.0+). It receives your task and the pages the agent reads.
 
-Nothing about you or the pages you visit is sent anywhere. There is no telemetry.
+Apart from that, nothing about you or the pages you visit is sent anywhere. There is no telemetry.
 
 ## On a server
 
@@ -37,5 +38,5 @@ b4AI drives any Chromium-family browser over the Chrome DevTools Protocol.
 | Folder | Holds | Change with |
 |---|---|---|
 | `~/.config/b4ai` | Policy file, log key | `B4AI_CONFIG_DIR` |
-| `~/.local/share/b4ai` | Wallets, activity log | `B4AI_DATA_DIR` |
+| `~/.local/share/b4ai` | Wallets, activity log, saved scripts (0.2.0+) | `B4AI_DATA_DIR` |
 | `~/.cache/b4ai` | Filter lists, scam lists, downloaded browsers | `B4AI_CACHE_DIR` |

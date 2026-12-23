@@ -30,6 +30,8 @@ with Browser() as browser:
 |---|---|
 | `goto(url)` | Open a page; returns it as text with numbered elements |
 | `snapshot(mode)` | The whole page again: `"full"`, `"act"` (cheapest), `"read"` or `"extract"` |
+| `batch(actions)` | Run 1 to 10 steps in one call (0.2.0+, not released yet) |
+| `wait_for(condition, value)` | Wait for a CSS selector (`visible`, `hidden`, `enabled`), a `text` or a `url` (0.2.0+, not released yet) |
 | `extract()` | A dict of the page's `tables`, `lists` (products, search results…) and schema.org `metadata`, plus safety `warnings` |
 | `login()` | Log in to the current page's site with the login the user saved (`b4ai logins add`). b4AI types the password; it never comes back to you. Asks the user first |
 | `upload(id, paths)` | Choose local files in an upload field. Asks you first; key and password files are always refused |
